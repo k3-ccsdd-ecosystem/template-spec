@@ -1,0 +1,98 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  core-lock:
+    name: core-lock
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: 配布物（.ccsdd/ と .claude/）が core.lock と一致する
+        # hash は core の sync-core.ts と同じ計算（改行を LF に揃えた内容の SHA-256）。.ccsdd/runs/ は配布物ではない（docs/decisions-local.md の T5）
+        run: |
+          node - <<'JS'
+          const { execFileSync } = require("node:child_process");
+          const { createHash } = require("node:crypto");
+          const { existsSync, readFileSync } = require("node:fs");
+          const sha256 = (buf) =>
+            createHash("sha256")
+              .update(Buffer.from(buf.toString("latin1").replace(/\r\n/g, "\n"), "latin1"))
+              .digest("hex");
+          const lock = JSON.parse(readFileSync("core.lock", "utf8"));
+          if (lock.schemaVersion !== 1 || !Array.isArray(lock.files)) {
+            console.log("::error file=core.lock::core.lock の形式が違う（schemaVersion 1 と files が必要）");
+            process.exit(1);
+          }
+          const tracked = new Set(
+            execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean),
+          );
+          const isDistributed = (p) =>
+            p.startsWith(".claude/") || (p.startsWith(".ccsdd/") && !p.startsWith(".ccsdd/runs/"));
+          const locked = new Map(lock.files.map((f) => [f.path, f.sha256]));
+          const errors = [];
+          for (const [path, hash] of locked) {
+            if (!tracked.has(path) || !existsSync(path)) errors.push([path, "core.lock にあるがリポジトリに無い（削除）"]);
+            else if (sha256(readFileSync(path)) !== hash) errors.push([path, "core.lock の sha256 と一致しない（変更）"]);
+          }
+          for (const path of tracked) {
+            if (isDistributed(path) && !locked.has(path)) errors.push([path, "core.lock に無い（追加）"]);
+          }
+          for (const [path, message] of errors) console.log(`::error file=${path}::${message}`);
+          console.log(`core ${String(lock.commit).slice(0, 12)}: core.lock ${locked.size} 件、不一致 ${errors.length} 件`);
+          if (errors.length > 0) {
+            console.log("配布物は手で直さない。core を直して scripts/sync-core.sh で配り直す（README の「core への追従」）");
+            process.exit(1);
+          }
+          JS
+
+  gate-check:
+    name: gate-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: 検査する段階を決める
+        id: stages
+        # 判定記録 gates/gate-<n>.md がある段階と、PR の作業ブランチ stage-<n> の段階（docs/decisions-local.md の T6）
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          stages=""
+          for f in gates/gate-*.md; do
+            [ -f "$f" ] || continue
+            n="${f#gates/gate-}"
+            n="${n%.md}"
+            if [[ "$n" =~ ^([1-9]|1[0-2])$ ]]; then stages="$stages $n"; fi
+          done
+          if [[ "$HEAD_REF" =~ ^stage-([1-9]|1[0-2])$ ]]; then stages="$stages ${BASH_REMATCH[1]}"; fi
+          stages="$(printf '%s\n' $stages | sort -nu | tr '\n' ' ' | sed 's/ *$//; s/^ *//')"
+          echo "list=$stages" >> "$GITHUB_OUTPUT"
+          if [ -z "$stages" ]; then
+            echo "::notice::判定記録（gates/gate-<n>.md）が無く、作業ブランチも stage-<n> ではないため、判定記録を検査しない"
+          else
+            echo "検査する段階: $stages"
+          fi
+      - name: gate-checker が動く
+        run: node .ccsdd/gate-checker/dist/gate-check.mjs --version
+      - name: 成果物と判定記録を検査する（gate-check --record）
+        if: steps.stages.outputs.list != ''
+        env:
+          STAGES: ${{ steps.stages.outputs.list }}
+        run: |
+          status=0
+          for n in $STAGES; do
+            node .ccsdd/gate-checker/dist/gate-check.mjs --stage "$n" --root . --record --no-write || status=1
+          done
+          exit "$status"
