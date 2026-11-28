@@ -19,12 +19,13 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 段階 1 の小項目 1-1 に当たり、人が行う。前提は git、gh（組織の管理者で認証済み）、Node.js 24 以上、Claude Code。
 
 1. GitHub のテンプレートからリポジトリを作る。コマンドは `.ccsdd/docs/stages/stage-01.md` の 2 節。組織が Free プランなら、ruleset を使うために公開リポジトリにする（D12）
-2. ruleset を適用する。テンプレートからの作成でコピーされるのはファイル（選んだときはブランチも）で、ruleset はコピーされない。作ったリポジトリのルートで実行する:
+2. ruleset とマージ後のブランチの自動削除を適用する。テンプレートからの作成でコピーされるのはファイル（選んだときはブランチも）で、ruleset とリポジトリの設定（`delete_branch_on_merge`）は引き継がれない。作ったリポジトリのルートで実行する:
 
    ```bash
    gh api -X POST repos/<組織>/<製品>-spec/rulesets --input .github/rulesets/main.json
    gh api -X POST repos/<組織>/<製品>-spec/rulesets --input .github/rulesets/stage.json
    gh api repos/<組織>/<製品>-spec/rulesets --jq '.[].name'   # main と stage が出る
+   gh api -X PATCH repos/<組織>/<製品>-spec -F delete_branch_on_merge=true --jq .delete_branch_on_merge   # true が出る
    ```
 
 3. 雛形より新しい core を入れるときだけ、4 節の手順で core を配り直す
@@ -59,13 +60,13 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 | `core-lock` | CI の job | 配布物と `core.lock` の一致 |
 | `gate-check` | CI の job | 成果物と判定記録の検査 |
 | `main` | ruleset | 削除・force push の禁止、PR 必須、必須チェック |
-| `stage` | ruleset | `stage-*` の削除・force push の禁止 |
+| `stage` | ruleset | `stage-*` の force push の禁止 |
 
 - `core-lock`: `.ccsdd/` と `.claude/` の追跡ファイル（`runs/` を除く）が `core.lock` の files と過不足なく一致し、sha256 が一致することを検査する（T5）
 - `gate-check`: 判定記録 `gates/gate-<n>.md` がある段階と、PR の作業ブランチが `stage-<n>` ならその段階で、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --root . --record --no-write` を実行する（T6）。どちらも無ければ検査しない
 - 判定の PR（`stage-<n>` → main）は、判定者が判定記録の「人の判定」を書くまで `gate-check` が不合格になる。書いて CI が合格したら、判定者がマージする
 - ruleset `main` の必須チェックは `core-lock` と `gate-check`。承認の件数は 0（T7）
-- `stage-<n>` はマージ後も消さない（T9）
+- `stage-<n>` はマージ後に GitHub の自動削除（`delete_branch_on_merge`）で消える。ruleset `stage` は削除を禁止しない（T8）
 
 ## 4. core への追従
 

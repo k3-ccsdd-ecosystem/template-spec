@@ -45,13 +45,13 @@ template-spec v0.1 の構築で、管理リポジトリの決定事項（D 系�
 | # | 決定 | 関連 | 見直し |
 |---|---|---|---|
 | T7 | `main`: 削除と force push の禁止、PR 必須（承認 0 件）、必須チェック（`core-lock`、`gate-check`） | D9、D12、D18 | 判定者が複数になったとき |
-| T8 | `stage-*`: 削除と force push の禁止。PR 必須にしない | D12、L47、L48 | — |
-| T9 | bypass を置かない。マージ後の `stage-<n>` も消さずに残す | D9、D18 | 不要なブランチの整理が要るとき |
+| T8 | `stage-*`: force push の禁止だけ。削除は GitHub の自動削除に任せ、PR 必須にしない | D12、D27、L47、L48 | — |
+| T9 | bypass を置かない。マージ後の `stage-<n>` は自動削除される | D9、D18、D27 | — |
 | T10 | ruleset の定義を `.github/rulesets/` に JSON で置き、製品リポジトリで `gh api` で適用する | D4、D12 | v0.2（CI 上の実行基盤） |
 
 - T7: 判定はマージで確定し、マージは人が行う（D9）。縦断の `claude -p` は人の GitHub アカウントで PR を作るため、承認を 1 件以上にすると作成者本人は承認できずマージできない
-- T8: 段階の skill は `stage-<n>` に直接 push し、PR は判定の skill が作る（L37）。PR 必須にすると縦断が止まる
-- T9: 縦断の `claude -p` は人と同じアカウントで動くため、bypass を置くと AI も規則を回避できる。そのためマージ後のブランチは ruleset で消せない
+- T8: 段階の skill は `stage-<n>` に直接 push し、PR は判定の skill が作る（L37）。PR 必須にすると縦断が止まる。削除の禁止を置くと、マージ後の自動削除（`delete_branch_on_merge`、D27）が妨げられる。`--delete`・`-d` 形式の削除は settings.json の deny で止まる（L48）。`git push origin :<ブランチ>` 形式は止まらないが、ブランチの履歴は PR に残るため許容する
+- T9: 縦断の `claude -p` は人と同じアカウントで動くため、bypass を置くと AI も規則を回避できる
 - T10: テンプレートから作ったリポジトリには ruleset がコピーされない。雛形と同じ定義を手で写さずに適用できる
 
 ## 4. ライセンス
