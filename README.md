@@ -1,2 +1,83 @@
 # template-spec
-spec リポジトリの雛形（企画、UX 設計、制約一覧）
+
+CCSDD エコシステム（Claude Code を前提にしたスペック駆動開発）の spec リポジトリの雛形。GitHub のテンプレートとして製品の spec リポジトリ（例: `todo-spec`）を作り、段階 1（企画）と段階 2（UX 設計）を `claude -p` で進める。[core](https://github.com/k3-ccsdd-ecosystem/core) の配布物（`.ccsdd/`、`.claude/`、`core.lock`）、成果物ディレクトリ、CI、ruleset の定義を持つ。
+
+製品リポジトリでは、この README と `docs/decisions-local.md` を製品の内容に書き換えるか消してよい。
+
+この README の構成:
+
+1. 製品リポジトリの作り方
+2. ディレクトリとファイル
+3. CI と ruleset
+4. core への追従
+5. ライセンス
+
+段階の進め方と判定は `.ccsdd/docs/` にある（段階ごとの小項目は `stages/`、判定の流れと完了条件は `gates.md`、ID は `ids.md`）。雛形で置いた暫定の決定は [docs/decisions-local.md](./docs/decisions-local.md)（T 系）。
+
+## 1. 製品リポジトリの作り方
+
+段階 1 の小項目 1-1 に当たり、人が行う。前提は git、gh（組織の管理者で認証済み）、Node.js 24 以上、Claude Code。
+
+1. GitHub のテンプレートからリポジトリを作る。コマンドは `.ccsdd/docs/stages/stage-01.md` の 2 節。組織が Free プランなら、ruleset を使うために公開リポジトリにする（D12）
+2. ruleset を適用する。テンプレートからの作成でコピーされるのはファイル（選んだときはブランチも）で、ruleset はコピーされない。作ったリポジトリのルートで実行する:
+
+   ```bash
+   gh api -X POST repos/<組織>/<製品>-spec/rulesets --input .github/rulesets/main.json
+   gh api -X POST repos/<組織>/<製品>-spec/rulesets --input .github/rulesets/stage.json
+   gh api repos/<組織>/<製品>-spec/rulesets --jq '.[].name'   # main と stage が出る
+   ```
+
+3. 雛形より新しい core を入れるときだけ、4 節の手順で core を配り直す
+4. 段階 1 を起動する: `bash .ccsdd/scripts/run-stage.sh 1 <小項目 ID>`。小項目の順序と引数は `.ccsdd/docs/stages/stage-01.md` の 2 節、起動の仕組みは core の README の「段階の実行」
+
+作った直後の `node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1` は、成果物が無いため不合格（終了コード 1）になる。段階 1 の成果物がそろうと合格する。
+
+## 2. ディレクトリとファイル
+
+配置の意味は core の README の「製品リポジトリ（spec）の配置」と同じ。この表は変更のしかたを示す。
+
+| パス | 中身 | 変更のしかた |
+|---|---|---|
+| `docs/01-planning/` | 段階 1 の成果物 | skill が作る |
+| `docs/02-ux/`（`stories/` を含む） | 段階 2 の成果物 | skill が作る |
+| `gates/` | 判定記録と機械チェックの結果 | skill と判定者 |
+| `.ccsdd/` | core の配布物と実行記録（`runs/`） | 手で変えない |
+| `.claude/` | AI 設定 | 手で変えない |
+| `core.lock` | 配布元の core のコミットとファイルの hash | 手で変えない |
+| `.github/workflows/ci.yml` | CI | 雛形に合わせる |
+| `.github/rulesets/` | ruleset の定義 | 雛形に合わせる |
+| `docs/decisions-local.md` | 雛形の暫定決定 | 消してよい |
+
+- `.ccsdd/`、`.claude/`、`core.lock` は core から配る。CI が手の変更を検出する（3 節）。直したい点は core へ Issue か PR を出す（D5）
+- `.ccsdd/runs/` は `run-stage.sh` の結果 JSON と判定の PR 本文の置き場で、コミットしない（`.gitignore` に入れてある）
+- 各ディレクトリの `.gitkeep` は、空のディレクトリを git に残すための空ファイル
+
+## 3. CI と ruleset
+
+| 名前 | 種類 | 内容 |
+|---|---|---|
+| `core-lock` | CI の job | 配布物と `core.lock` の一致 |
+| `gate-check` | CI の job | 成果物と判定記録の検査 |
+| `main` | ruleset | 削除・force push の禁止、PR 必須、必須チェック |
+| `stage` | ruleset | `stage-*` の削除・force push の禁止 |
+
+- `core-lock`: `.ccsdd/` と `.claude/` の追跡ファイル（`runs/` を除く）が `core.lock` の files と過不足なく一致し、sha256 が一致することを検査する（T5）
+- `gate-check`: 判定記録 `gates/gate-<n>.md` がある段階と、PR の作業ブランチが `stage-<n>` ならその段階で、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --root . --record --no-write` を実行する（T6）。どちらも無ければ検査しない
+- 判定の PR（`stage-<n>` → main）は、判定者が判定記録の「人の判定」を書くまで `gate-check` が不合格になる。書いて CI が合格したら、判定者がマージする
+- ruleset `main` の必須チェックは `core-lock` と `gate-check`。承認の件数は 0（T7）
+- `stage-<n>` はマージ後も消さない（T9）
+
+## 4. core への追従
+
+core を更新したら、製品リポジトリごとに配り直す。雛形を更新しても、既に作った製品リポジトリには届かない。
+
+1. 製品リポジトリで作業ブランチを作る（例: `git switch -c chore/sync-core main`）
+2. core のクローンで `scripts/sync-core.sh --target <製品リポジトリのパス>` を実行する。オプションと再実行の挙動は core の README の「配布」
+3. `.ccsdd/`、`.claude/`、`core.lock` の変更をコミットし、PR を作ってマージする（main は PR 必須）
+
+- sync-core が配るのは `.ccsdd/`、`.claude/`、`core.lock` だけ。`.github/workflows/ci.yml` と `.github/rulesets/` は雛形の変更を手で写す
+- 雛形（template-spec）自身も同じ手順で更新する
+
+## 5. ライセンス
+
+この雛形の [LICENSE](./LICENSE)（MIT、`Copyright (c) 2026 k3-ccsdd-ecosystem`）は雛形のファイルに適用される。製品リポジトリのライセンスは製品側で決める（D26）。テンプレートから作ると LICENSE もコピーされるので、製品に合わせて差し替えるか消す。
