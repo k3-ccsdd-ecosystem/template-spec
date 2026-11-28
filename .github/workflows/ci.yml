@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 24
       - name: 配布物（.ccsdd/ と .claude/）が core.lock と一致する
-        # hash は core の sync-core.ts と同じ計算（改行を LF に揃えた内容の SHA-256）。.ccsdd/runs/ は配布物ではない
+        # hash は core の sync-core.ts と同じ計算（改行を LF に揃えた内容の SHA-256）。.ccsdd/runs/ は配布物ではない（docs/decisions-local.md の T5）
         run: |
           node - <<'JS'
           const { execFileSync } = require("node:child_process");
@@ -65,7 +65,7 @@ jobs:
           node-version: 24
       - name: 検査する段階を決める
         id: stages
-        # 判定記録 gates/gate-<n>.md がある段階と、PR の作業ブランチ stage-<n> の段階（docs/decisions-local.md の T4）
+        # 判定記録 gates/gate-<n>.md がある段階と、PR の作業ブランチ stage-<n> の段階（docs/decisions-local.md の T6）
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: |
