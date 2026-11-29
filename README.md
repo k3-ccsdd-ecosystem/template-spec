@@ -35,7 +35,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
    git switch --no-track -c init/<製品>-spec origin/main
    ```
 
-4. README.md と docs/decisions-local.md を製品の内容に書き換えるか消す（どちらも雛形の説明）
+4. 雛形から複製された LICENSE を消し（`git rm LICENSE`）、README.md と docs/decisions-local.md を製品の内容に書き換えるか消す
 5. 雛形の core が最新かを確かめる。2 つのコミットが違えば core が雛形より新しいので、4 節の 2・3 の手順で core の main を配り直す（T14）:
 
    ```bash
@@ -55,6 +55,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 9. 段階 1 を起動する: `bash .ccsdd/scripts/run-stage.sh 1 <小項目 ID>`。小項目の順序と引数は [`.ccsdd/docs/stages/stage-01.md`](./.ccsdd/docs/stages/stage-01.md#2-作業の進め方) の 2 節、起動の仕組みは [core の README の「段階の実行」](https://github.com/k3-ccsdd-ecosystem/core#段階の実行)
 
 - 3: `stage-<n>` は使わない。`stage-<n>` からの PR は判定の PR として、CI の `gate-check` が判定記録まで検査し、不合格になる（3 節）
+- 4: 製品リポジトリは LICENSE を置かない（全権利保留。D26）。README.md と docs/decisions-local.md は雛形の説明
 - 6: `--no-write` を外すと `gates/gate-1.result.json` が書かれる。この結果はコミットしない
 - 7: PR のタイトルは、ID の無い PR の形（`<type>: <要約>`。[`.claude/rules/git-issue-pr.md`](./.claude/rules/git-issue-pr.md)）
 - 8: `run-stage.sh` は作業ツリーの `.claude/` の設定と skill で起動する。マージした後のローカルは、3 の作業ブランチのまま残っている
@@ -74,6 +75,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 | `.github/workflows/ci.yml` | CI | 雛形に合わせる |
 | `.github/rulesets/` | ruleset の定義 | 雛形に合わせる |
 | `docs/decisions-local.md` | 雛形の暫定決定 | 消してよい |
+| `LICENSE` | 雛形のライセンス（MIT） | 製品リポジトリでは消す |
 
 - `.ccsdd/`、`.claude/`、`core.lock` は core から配る。CI が手の変更を検出する（3 節）。直したい点は core へ Issue か PR を出す（D5）
 - `.ccsdd/runs/` は `run-stage.sh` の結果 JSON と判定の PR 本文の置き場で、コミットしない（`.gitignore` に入れてある）
@@ -109,4 +111,4 @@ core を更新したら、製品リポジトリごとに配り直す。雛形を
 
 ## 5. ライセンス
 
-この雛形の [LICENSE](./LICENSE)（MIT、`Copyright (c) 2026 k3-ccsdd-ecosystem`）は雛形のファイルに適用される。製品リポジトリのライセンスは製品側で決める（D26）。テンプレートから作ると LICENSE もコピーされるので、製品に合わせて差し替えるか消す。
+この雛形の [LICENSE](./LICENSE)（MIT、`Copyright (c) 2026 k3-ccsdd-ecosystem`）は雛形のファイルに適用される。製品リポジトリは LICENSE を置かない（全権利保留。D26）。テンプレートから作ると LICENSE もコピーされるので、1 節の 4 で消す。
