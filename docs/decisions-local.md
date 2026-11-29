@@ -10,6 +10,7 @@ template-spec v0.1 の構築で、管理リポジトリの決定事項（D 系�
 2. CI
 3. ruleset
 4. ライセンス
+5. 製品リポジトリの作成
 
 表の「関連」は関係する上位の決定、「見直し」は決定を見直す時期。理由は各表の下に番号ごとに書く。
 
@@ -21,24 +22,22 @@ template-spec v0.1 の構築で、管理リポジトリの決定事項（D 系�
 | T2 | 成果物ディレクトリには `.gitkeep` だけを置く | L1、L2 | PoC-1 の振り返り |
 | T3 | `.gitignore` に `.claude/settings.local.json` と `.env` 系も入れる | L55、D18 | — |
 
-- T1: core にタグが無く、`core.lock` の `commit` で版を特定できる。`core.lock` の `ref` は `HEAD` と記録される
+- T1: core にタグが無く、`core.lock` の `commit` で版を特定できる。`core.lock` の `ref` には core のブランチ名 `main` が記録される
 - T2: 置くのは末端の `docs/01-planning/`、`docs/02-ux/stories/`、`gates/`。README を置くと gate-checker が ID の検出に読む（`docs/01-planning/**/*.md`、`docs/02-ux/**/*.md`）。テンプレートのコピーを置くと、skill が `.ccsdd/templates/` から成果物を作る手順と重なり、条件付きの成果物（1-5 現状調査報告）まで置くことになる
-- T3: 個人設定をコミットすると、hash 検査（T5）が「core.lock に無い（追加）」で失敗する。`.env` 系は core の `.gitignore` と同じ
+- T3: 個人設定は利用者ごとに違い、配布物でもない（`sync-core --check` も照合から除く）。`.env` 系は core の `.gitignore` と同じ
 
 ## 2. CI
 
 | # | 決定 | 関連 | 見直し |
 |---|---|---|---|
-| T4 | CI は job `core-lock` と `gate-check` の 2 つ。npm を使わず Node.js 24 と配布済みの dist で動かす | D12、L18、L45 | — |
-| T5 | hash 検査は workflow の中の node スクリプトで行う | D4、L24、L25、L50 | core が検査の機能を持ったとき |
+| T4 | CI は job `core-lock` と `gate-check` の 2 つ。npm を使わず Node.js 24 で動かす（`gate-check` は配布済みの dist、`core-lock` は core の sync-core） | D12、L18、L45 | — |
+| T5 | 廃止（T12 に置き換え） | — | — |
 | T6 | 検査する段階は「判定記録がある段階」と「PR の作業ブランチ `stage-<n>` の n」 | D9、L16、L19 | PoC-1 の振り返り |
+| T12 | `core-lock` は、`core.lock` の `commit` の core を CI で取得し、その `scripts/sync-core.sh --check` で配布物を照合する | D4、D5、L69 | — |
 
 - T4: job 名は ruleset の必須チェックの名前になる（T7）。actions は core の CI と同じ SHA で固定する
-- T5: core の sync-core に検査の機能が無い。スクリプトを workflow の中に置くと、`.github/workflows/**` の Edit の deny（L50）で守られる。検査の内容:
-  - `core.lock` の各ファイルが git で追跡され、sha256（改行を LF に揃えた値、L25）が一致する
-  - `.claude/` と `.ccsdd/`（`runs/` を除く）の追跡ファイルが、すべて `core.lock` にある
 - T6: 判定の PR は作業ブランチ `stage-<n>` から出る（L16、ccsdd-gate skill の手順）。PR のタイトルと本文は人が編集でき、ブランチ名の方が手順で固定されている。判定記録がある段階も検査すると、core の更新や後の段階の PR で、前の段階が完了条件を満たさなくなったことを検出できる。どちらにも当たらなければ検査せず、job は合格にする
-- T6 の限界: `gate-check --record` の終了コードは判定の値を見ない。保留・No-Go の判定記録で成果物が不合格だと、CI が失敗してマージできない
+- T12: 照合の規則（hash、実行権限、過不足、照合から除くパス）を core の 1 か所に置き、手元の `--check` と CI を同じ検査にする。配った版の sync-core を使うため、core の更新で既存の製品リポジトリの CI は変わらない。取得元の `k3-ccsdd-ecosystem/core` は workflow に固定し、workflow と `core.lock` は Edit の deny（L50）で守られる。`--check` を持たない版（`1ee784f` より前）の core を配った製品リポジトリでは動かない
 
 ## 3. ruleset
 
@@ -58,6 +57,16 @@ template-spec v0.1 の構築で、管理リポジトリの決定事項（D 系�
 
 | # | 決定 | 関連 | 見直し |
 |---|---|---|---|
-| T11 | 雛形の LICENSE は MIT（`Copyright (c) 2026 k3-ccsdd-ecosystem`）。製品リポジトリでは製品側で差し替えるか消す | D26、L56 | — |
+| T11 | 雛形の LICENSE は MIT（`Copyright (c) 2026 k3-ccsdd-ecosystem`）。製品リポジトリは LICENSE を置かず、作成時（1-1）に消す | D26、L56 | — |
 
-- T11: テンプレートから作ると LICENSE もコピーされる。製品リポジトリのライセンスは製品側で決める（D26）
+- T11: テンプレートから作ると LICENSE もコピーされる。製品リポジトリ（具体的なサービスの実装を持つもの）は全権利保留とする（D26）
+
+## 5. 製品リポジトリの作成
+
+| # | 決定 | 関連 | 見直し |
+|---|---|---|---|
+| T13 | 1-1 の仕上げ（LICENSE の削除、雛形の説明の書き換え、core の配り直し）は、リモートの main から作る作業ブランチ `init/<製品>-spec` で行い、PR でマージする | D12、L16、T6、T7 | — |
+| T14 | 製品リポジトリの作成時に、`core.lock` の `commit` が core の main と違えば、core の main を配り直す | D4、T1 | core が版のタグを付けたとき |
+
+- T13: main は PR 必須（T7）。`stage-<n>` からの PR は CI が判定記録まで検査するため（T6）、判定記録の無い 1-1 では不合格になる
+- T14: 雛形は core の main から配る（T1）が、core の更新に雛形の追従が遅れることがある。core にタグが無いため、新旧はコミットの一致で判断する。配り直した版で CI が合格することは 1-1 の PR で確かめる
