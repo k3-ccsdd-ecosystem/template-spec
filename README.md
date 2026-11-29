@@ -62,7 +62,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 | `main` | ruleset | 削除・force push の禁止、PR 必須、必須チェック |
 | `stage` | ruleset | `stage-*` の force push の禁止 |
 
-- `core-lock`: `.ccsdd/` と `.claude/` の追跡ファイル（`runs/` を除く）が `core.lock` の files と過不足なく一致し、sha256 が一致することを検査する（T5）
+- `core-lock`: `core.lock` の `commit` の core を取得し、その `scripts/sync-core.sh --check` で、`.ccsdd/` と `.claude/` の配布物（`runs/` を除く）を `core.lock` と照合する（hash、実行権限、ファイルの過不足。T12）
 - `gate-check`: 判定記録 `gates/gate-<n>.md` がある段階と、PR の作業ブランチが `stage-<n>` ならその段階で、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --root . --record --no-write` を実行する（T6）。どちらも無ければ検査しない
 - 判定の PR（`stage-<n>` → main）は、判定者が判定記録の「人の判定」を書くまで `gate-check` が不合格になる。書いて CI が合格したら、判定者がマージする
 - ruleset `main` の必須チェックは `core-lock` と `gate-check`。承認の件数は 0（T7）
@@ -77,6 +77,7 @@ core を更新したら、製品リポジトリごとに配り直す。雛形を
 3. `.ccsdd/`、`.claude/`、`core.lock` の変更をコミットし、PR を作ってマージする（main は PR 必須）
 
 - sync-core が配るのは `.ccsdd/`、`.claude/`、`core.lock` だけ。`.github/workflows/ci.yml` と `.github/rulesets/` は雛形の変更を手で写す
+- `core-lock` は `core.lock` の版の sync-core で照合する（T12）。ci.yml は、core を雛形と同じ版以降に配り直してから写す
 - 雛形（template-spec）自身も同じ手順で更新する
 
 ## 5. ライセンス
