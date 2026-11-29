@@ -21,7 +21,7 @@ template-spec v0.1 の構築で、管理リポジトリの決定事項（D 系�
 | T2 | 成果物ディレクトリには `.gitkeep` だけを置く | L1、L2 | PoC-1 の振り返り |
 | T3 | `.gitignore` に `.claude/settings.local.json` と `.env` 系も入れる | L55、D18 | — |
 
-- T1: core にタグが無く、`core.lock` の `commit` で版を特定できる。`core.lock` の `ref` は `HEAD` と記録される
+- T1: core にタグが無く、`core.lock` の `commit` で版を特定できる。`core.lock` の `ref` には core のブランチ名 `main` が記録される
 - T2: 置くのは末端の `docs/01-planning/`、`docs/02-ux/stories/`、`gates/`。README を置くと gate-checker が ID の検出に読む（`docs/01-planning/**/*.md`、`docs/02-ux/**/*.md`）。テンプレートのコピーを置くと、skill が `.ccsdd/templates/` から成果物を作る手順と重なり、条件付きの成果物（1-5 現状調査報告）まで置くことになる
 - T3: 個人設定は利用者ごとに違い、配布物でもない（`sync-core --check` も照合から除く）。`.env` 系は core の `.gitignore` と同じ
 
@@ -36,7 +36,6 @@ template-spec v0.1 の構築で、管理リポジトリの決定事項（D 系�
 
 - T4: job 名は ruleset の必須チェックの名前になる（T7）。actions は core の CI と同じ SHA で固定する
 - T6: 判定の PR は作業ブランチ `stage-<n>` から出る（L16、ccsdd-gate skill の手順）。PR のタイトルと本文は人が編集でき、ブランチ名の方が手順で固定されている。判定記録がある段階も検査すると、core の更新や後の段階の PR で、前の段階が完了条件を満たさなくなったことを検出できる。どちらにも当たらなければ検査せず、job は合格にする
-- T6 の限界: `gate-check --record` の終了コードは判定の値を見ない。保留・No-Go の判定記録で成果物が不合格だと、CI が失敗してマージできない
 - T12: 照合の規則（hash、実行権限、過不足、照合から除くパス）を core の 1 か所に置き、手元の `--check` と CI を同じ検査にする。配った版の sync-core を使うため、core の更新で既存の製品リポジトリの CI は変わらない。取得元の `k3-ccsdd-ecosystem/core` は workflow に固定し、workflow と `core.lock` は Edit の deny（L50）で守られる。`--check` を持たない版（`1ee784f` より前）の core を配った製品リポジトリでは動かない
 
 ## 3. ruleset
