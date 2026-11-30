@@ -64,7 +64,7 @@ jobs:
           node-version: 24
       - name: 検査する段階を決める
         id: stages
-        # 判定記録 gates/gate-<n>.md がある段階と、PR の作業ブランチ stage-<n> の段階（.ccsdd/docs/gates.md の 1 節）
+        # 判定記録 gates/gate-<n>.md がある段階と、PR の作業ブランチ stage-<n> の段階（.ccsdd/docs/gates.md の「PR ごとの検査」）
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: |
