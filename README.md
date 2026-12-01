@@ -2,7 +2,7 @@
 
 CCSDD エコシステム（Claude Code を前提にしたスペック駆動開発）の spec リポジトリの雛形。GitHub のテンプレートとして製品の spec リポジトリ（例: `todo-spec`）を作り、段階 1（企画）と段階 2（UX 設計）を `claude -p` で進める。[core](https://github.com/k3-ccsdd-ecosystem/core) の配布物（`.ccsdd/`、`.claude/`、`core.lock`）、成果物ディレクトリ、CI、ruleset の定義を持つ。
 
-製品リポジトリでは、この README を製品の README に書き換え、`docs/decisions-local.md` を消す（1 節の 5）。
+製品リポジトリでは、この README を製品の README に書き換え、`docs/decisions-local.md` を消す（「製品リポジトリの作り方」の 5）。
 
 この README の構成:
 
@@ -16,7 +16,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 
 ## 1. 製品リポジトリの作り方
 
-段階 1 の小項目 1-1 に当たり、人が行う。前提は git、gh（組織の管理者で認証済み）、Node.js 24 以上、Claude Code。core を配り直すときは core のクローンも使う（4 節）。
+段階 1 の小項目 1-1 に当たり、人が行う。前提は git、gh（組織の管理者で認証済み）、Node.js 24 以上、Claude Code。core を配り直すときは core のクローンも使う（「core への追従」）。
 
 1. GitHub のテンプレートからリポジトリを作り、clone してそのルートに移る。組織が Free プランなら、ruleset を使うために公開リポジトリにする（D12）。Web の画面から作ったときや clone していないときは `gh repo clone <組織>/<製品>-spec` で clone する:
 
@@ -51,7 +51,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
    ```
 
 5. 雛形から複製された LICENSE と docs/decisions-local.md を消し（`git rm LICENSE docs/decisions-local.md`）、README.md を製品の README に書き換える
-6. 雛形の core が最新かを確かめる。2 つのコミットが違えば core が雛形より新しいので、4 節の 2・3 の手順で core の main を配り直す（T14）:
+6. 雛形の core が最新かを確かめる。2 つのコミットが違えば core が雛形より新しいので、「core への追従」の 2・3 の手順で core の main を配り直す（T14）:
 
    ```bash
    grep '"commit"' core.lock
@@ -70,12 +70,12 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 10. 段階 1 を起動する: `bash .ccsdd/scripts/run-stage.sh 1 <小項目 ID>`。小項目の順序と引数は [`.ccsdd/docs/stages/stage-01.md`](./.ccsdd/docs/stages/stage-01.md) の「作業の進め方」、起動の仕組みは [core の README の「段階の実行」](https://github.com/k3-ccsdd-ecosystem/core#段階の実行)
 
 - 1: この手順は template-spec の main の README で読む。作ったリポジトリの README は作った時点の写しで、古いことがある
-- 2: `stage-<n>` は使わない。`stage-<n>` からの PR は判定の PR として、CI の `gate-check` が判定記録まで検査し、不合格になる（3 節）
+- 2: `stage-<n>` は使わない。`stage-<n>` からの PR は判定の PR として、CI の `gate-check` が判定記録まで検査し、不合格になる（「CI と ruleset」）
 - 3: `git restore --source` は、雛形の main に無いファイルを消して、雛形の main と同じ内容にする
 - 5: 製品リポジトリは LICENSE を置かない（全権利保留。D26）。README.md と docs/decisions-local.md は雛形の説明。製品の README は、この README を次のように書き換えて作る:
   - 冒頭: 製品名と 1 文の説明、製品の内容を書く成果物（企画書 `docs/01-planning/concept.md`、制約一覧 `docs/01-planning/constraints.md`）のパス。雛形の暫定決定は template-spec の `docs/decisions-local.md` へのリンクにする
-  - 1 節: 段階の進め方（この節の 9・10）
-  - 2〜5 節: 2 節の表から `docs/decisions-local.md` と `LICENSE` の行を除き、4 節の手順は template-spec の README へのリンクにし、5 節は LICENSE を置かないことだけにする
+  - 「製品リポジトリの作り方」: 段階の進め方（この節の 9・10）
+  - ほかの節: 雛形だけの記述を除いて残す。「ディレクトリとファイル」の表から `docs/decisions-local.md` と `LICENSE` の行を、「core への追従」から雛形自身の更新の注記を除き、「ライセンス」は LICENSE を置かないことだけにする。「core への追従」には、手順の更新の確かめ先として template-spec の README の「core への追従」へのリンクを添える
 - 7: `--no-write` を外すと `gates/gate-1.result.json` が書かれる。この結果はコミットしない
 - 8: PR のタイトルは、ID の無い PR の形（`<type>: <要約>`。[`.claude/rules/git-issue-pr.md`](./.claude/rules/git-issue-pr.md)）
 - 9: `run-stage.sh` は作業ツリーの `.claude/` の設定と skill で起動する。マージした後のローカルは、2 の作業ブランチのまま残っている。作業ブランチは、squash merge だと `git branch -d` では消えない（not fully merged）ため `-D` で消す。リモートの作業ブランチは自動削除で消え、その追跡ブランチは `git fetch --prune` で消える
@@ -97,7 +97,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 | `docs/decisions-local.md` | 雛形の暫定決定 | 製品リポジトリでは消す |
 | `LICENSE` | 雛形のライセンス（MIT） | 製品リポジトリでは消す |
 
-- `.ccsdd/`、`.claude/`、`core.lock` は core から配る。CI が手の変更を検出する（3 節）。直したい点は core へ Issue か PR を出す（D5）
+- `.ccsdd/`、`.claude/`、`core.lock` は core から配る。CI が手の変更を検出する（「CI と ruleset」）。直したい点は core へ Issue か PR を出す（D5）
 - `.ccsdd/runs/` は `run-stage.sh` の結果 JSON と判定の PR 本文の置き場で、コミットしない（`.gitignore` に入れてある）
 - 各ディレクトリの `.gitkeep` は、空のディレクトリを git に残すための空ファイル
 
@@ -130,19 +130,29 @@ core を更新したら、製品リポジトリごとに配り直す。雛形を
    git fetch origin
    git switch stage-<n>
    git merge --ff-only origin/stage-<n>   # リモートに stage-<n> があるときだけ。ローカルの stage-<n> をリモートに合わせる
-   git merge origin/main
+   git merge --no-edit origin/main
    git push origin stage-<n>              # リモートに stage-<n> があるときだけ
    ```
 
-6. 5 の後に、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --root . --no-write` を実行する。core の変更で不合格になった成果物は、その小項目を `run-stage.sh` で起動し直して作り直す
+6. 5 の後に、成果物を作り終えた小項目ごとに、次の機械チェックを実行する:
+
+   ```bash
+   node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --root . --subitem <小項目 ID>
+   ```
+
+7. 6 の機械チェックで不合格になった小項目を `run-stage.sh` で起動し直して、成果物を作り直す
 
 - sync-core が配るのは `.ccsdd/`、`.claude/`、`core.lock` だけ。`.github/workflows/ci.yml` と `.github/rulesets/` は雛形の変更を手で写す
+- 2: 参照先（`--ref`）を指定しないため、`core.lock` の `ref` には core のクローンのブランチ名 `main` が記録される（前の配布で `ref` がコミットの値でも `main` になる）。配った版は `commit` で照合する（`core-lock` も `commit` の版の core を取得する）
 - 3: `--check` は、git の index に無い配布物を不一致にする（コミットに入らないため）
 - 5: 段階 1・2 の作業ブランチは、判定の PR を作るまでリモートに無いことがある。rebase と force push はしない（ruleset `stage` は force push を禁じる。マージコミットの push は禁じない）
-- 6: 取り込んだ直後は、古い形の成果物が残るため、機械チェックが不合格になることがある。成果物の小項目は、起動し直すと現在のインプットから作り直して上書きする（[`.ccsdd/docs/stages/README.md`](./.ccsdd/docs/stages/README.md) の「作り直し」）
+- 5: `--no-edit` は、マージコミットのメッセージを既定のまま使う。付けないと、人の端末ではメッセージのエディタが開く
+- 6: 取り込んだ直後は、古い形の成果物が残るため、機械チェックが不合格になることがある。小項目を指定しない機械チェックは、まだ行っていない小項目の成果物も無いもの（`file.missing`）として不合格にするため、この不合格と見分けられない。`--subitem` は、合否をその小項目の成果物とその中の ID の指摘だけで決めるので、作り終えた小項目の不合格は、すでに作った成果物が core の変更に合わなくなったことを示す
+- 6: `--subitem` に渡せるのは成果物の小項目だけで、ほかの ID では成果物の小項目の一覧を出して終わる（終了コード 2）。`--subitem` は結果 JSON を書かず、判定でだけ行う検査を行わない。段階の成果物をすべて作り終えていれば、`--subitem` の代わりに `--no-write` を付けて段階全体を検査してよい
+- 7: 成果物の小項目は、起動し直すと現在のインプットから作り直して上書きする（[`.ccsdd/docs/stages/README.md`](./.ccsdd/docs/stages/README.md) の「作り直し」）
 - `core-lock` は `core.lock` の版の sync-core で照合する（T12）。ci.yml は、core を雛形と同じ版以降に配り直してから写す
 - 雛形（template-spec）自身も同じ手順で更新する
 
 ## 5. ライセンス
 
-この雛形の [LICENSE](./LICENSE)（MIT、`Copyright (c) 2026 k3-ccsdd-ecosystem`）は雛形のファイルに適用される。製品リポジトリは LICENSE を置かない（全権利保留。D26）。テンプレートから作ると LICENSE もコピーされるので、1 節の 5 で消す。
+この雛形の [LICENSE](./LICENSE)（MIT、`Copyright (c) 2026 k3-ccsdd-ecosystem`）は雛形のファイルに適用される。製品リポジトリは LICENSE を置かない（全権利保留。D26）。テンプレートから作ると LICENSE もコピーされるので、「製品リポジトリの作り方」の 5 で消す。
