@@ -92,6 +92,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 | `.ccsdd/` | core の配布物と実行記録（`runs/`） | 手で変えない |
 | `.claude/` | AI 設定 | 手で変えない |
 | `core.lock` | 配布元の core のコミットとファイルの hash | 手で変えない |
+| `.gitignore`、`.gitattributes` | git の除外と属性 | 雛形に合わせる |
 | `.github/workflows/ci.yml` | CI | 雛形に合わせる |
 | `.github/rulesets/` | ruleset の定義 | 雛形に合わせる |
 | `docs/decisions-local.md` | 雛形の暫定決定 | 製品リポジトリでは消す |
@@ -106,13 +107,16 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 | 名前 | 種類 | 内容 |
 |---|---|---|
 | `core-lock` | CI の job | 配布物と `core.lock` の一致 |
-| `gate-check` | CI の job | 成果物と判定記録の検査 |
+| `gate-check` | CI の job | 成果物と判定記録の検査、判定の後の成果物の変更の検査 |
 | `main` | ruleset | 削除・force push の禁止、PR 必須、必須チェック |
 | `stage` | ruleset | `stage-*` の force push の禁止 |
 
 - `core-lock`: `core.lock` の `commit` の core を取得し、その `scripts/sync-core.sh --check` で、`.ccsdd/` と `.claude/` の配布物（`runs/` を除く）を `core.lock` と照合する（hash、実行権限、ファイルの過不足。T12）
-- `gate-check`: 判定記録 `gates/gate-<n>.md` がある段階と、PR の作業ブランチが `stage-<n>` ならその段階で、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --root . --record --no-write` を実行する（T6）。どちらも無ければ検査しない
-- 判定の PR（`stage-<n>` → main）は、判定者が判定記録の「人の判定」を書くまで `gate-check` が不合格になる。書いて CI が合格したら、判定者がマージする
+- `gate-check`: `node .ccsdd/gate-checker/dist/gate-check.mjs --pr-check --base <差分の起点> --branch <PR を出すブランチ> --github --root .` を実行する（T6）。main への PR では `--main` を足す。検査する段階（判定記録 `gates/gate-<n>.md` がある段階と、PR の作業ブランチが `stage-<n>` ならその段階。どちらも無ければ検査しない）、失敗と警告の分け方、判定の後の成果物の変更の検査は gate-checker が決める（[`gate-checker.md`](./.ccsdd/docs/gate-checker.md) の「PR ごとの検査」）
+  - 差分の起点: PR では base の先端（`HEAD^1`。actions/checkout が取り出す `refs/pull/<番号>/merge` の 1 番目の親）、main への push では push の前のコミット。履歴を読むため、checkout は `fetch-depth: 0`
+  - 失敗: PR が変えた段階（成果物の置き場か判定記録を変えた段階）と `stage-<n>` の段階の不合格。main への PR が、判定記録のある段階の成果物を変え、判定記録を変えていないとき（判定の後の成果物の変更は再判定の PR でだけ main に入る）
+  - 警告: PR が変えていない段階の不合格は失敗にせず、「再判定が要る段階」として、PR の注釈と実行の要約（Summary）に出す。警告に出た段階は再判定する（「core への追従」の 8）
+- 判定の PR（`stage-<n>` → main）は、判定者が判定記録の「人の判定」を書くまで `gate-check` が不合格になる。書いて CI が合格したら、判定者がマージコミットでマージする（GitHub の「Create a merge commit」）。squash と rebase では、判定記録の「対象」のコミットが main の履歴に残らず、以後の `gate-check` が不合格になる（core の L191）
 - ruleset `main` の必須チェックは `core-lock` と `gate-check`。承認の件数は 0（T7）
 - `stage-<n>` はマージ後に GitHub の自動削除（`delete_branch_on_merge`）で消える。ruleset `stage` は削除を禁止しない（T8）
 
@@ -120,11 +124,11 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 
 core を更新したら、製品リポジトリごとに配り直す。雛形を更新しても、既に作った製品リポジトリには届かない。
 
-1. 製品リポジトリで、リモートの main から作業ブランチを作る（例: `git fetch origin main` → `git switch --no-track -c chore/sync-core origin/main`）
-2. core のクローンを main の最新にし（`git switch main` → `git pull --ff-only origin main`）、`scripts/sync-core.sh --target <製品リポジトリのパス>` を実行する。オプションと再実行の挙動は [core の README の「配布」](https://github.com/k3-ccsdd-ecosystem/core#配布)
+1. 製品リポジトリで、リモートの main から追従の作業ブランチ（`stage-<n>` 以外の名前）を作る（例: `git fetch origin main` → `git switch --no-track -c chore/sync-core origin/main`）
+2. core のクローンを main の最新にし（`git switch main` → `git pull --ff-only origin main`）、`scripts/sync-core.sh --target <製品リポジトリのパス> --ref main` を実行する。オプションと再実行の挙動は [core の README の「配布」](https://github.com/k3-ccsdd-ecosystem/core#配布)
 3. 製品リポジトリで `git add .ccsdd .claude core.lock` を実行してから、core のクローンで `scripts/sync-core.sh --target <製品リポジトリのパス> --check` を実行し、不一致が 0 件であることを確かめる
-4. `.ccsdd/`、`.claude/`、`core.lock` の変更をコミットし、PR を作ってマージする（main は PR 必須）
-5. 段階の作業ブランチ `stage-<n>` があれば、4 のマージの後に、`stage-<n>` にリモートの main を取り込む:
+4. 雛形から写すファイルを写す。「ディレクトリとファイル」の変更のしかたが「雛形に合わせる」のファイルを雛形の版で置き換える。変更をコミットし、PR を作ってマージする（main は PR 必須）
+5. 段階の作業ブランチ `stage-<n>` があれば、4 のマージの後に、`stage-<n>` にリモートの main を取り込む。リモートに `stage-<n>` があれば push する:
 
    ```bash
    git fetch origin
@@ -141,11 +145,12 @@ core を更新したら、製品リポジトリごとに配り直す。雛形を
    ```
 
 7. 6 の機械チェックで不合格になった小項目を `run-stage.sh` で起動し直して、成果物を作り直す
+8. 4 の PR の `gate-check` が「再判定が要る段階」に出した段階を再判定する。判定の小項目に契機を渡して起動する（`bash .ccsdd/scripts/run-stage.sh <n> <判定の小項目 ID> "契機: core への追従 <4 の PR の URL>"`）。進め方は [`.ccsdd/docs/stages/README.md`](./.ccsdd/docs/stages/README.md) の「再判定」
 
-- sync-core が配るのは `.ccsdd/`、`.claude/`、`core.lock` だけ。`.github/workflows/ci.yml` と `.github/rulesets/` は雛形の変更を手で写す
-- 2: 参照先（`--ref`）を指定しないため、`core.lock` の `ref` には core のクローンのブランチ名 `main` が記録される（前の配布で `ref` がコミットの値でも `main` になる）。配った版は `commit` で照合する（`core-lock` も `commit` の版の core を取得する）
+- 追従の PR は、配布物と雛形から写すファイルだけを変え、成果物と判定記録を変えない。判定済みの段階が新しい完了条件に不合格でも、`gate-check` はその段階を失敗にせず警告に出すので、追従の PR はマージできる（「CI と ruleset」）
+- 2: sync-core が配るのは `.ccsdd/`、`.claude/`、`core.lock` だけ。`--ref main` で、`core.lock` の `ref` に `main` を記録する。省くと、core のクローンの今のブランチ名（detached HEAD ではコミット）が入る。配った版は `commit` で照合する（`core-lock` も `commit` の版の core を取得する）
 - 3: `--check` は、git の index に無い配布物を不一致にする（コミットに入らないため）
-- 5: 段階 1・2 の作業ブランチは、判定の PR を作るまでリモートに無いことがある。rebase と force push はしない（ruleset `stage` は force push を禁じる。マージコミットの push は禁じない）
+- 5: 段階 1・2 の作業ブランチは、判定の PR を作るまでリモートに無いことがある。手元にだけある `stage-<n>` は、手元で取り込み、push しない。rebase と force push はしない（ruleset `stage` は force push を禁じる。マージコミットの push は禁じない）
 - 5: `--no-edit` は、マージコミットのメッセージを既定のまま使う。付けないと、人の端末ではメッセージのエディタが開く
 - 6: 取り込んだ直後は、古い形の成果物が残るため、機械チェックが不合格になることがある。小項目を指定しない機械チェックは、まだ行っていない小項目の成果物も無いもの（`file.missing`）として不合格にするため、この不合格と見分けられない。`--subitem` は、合否をその小項目の成果物とその中の ID の指摘だけで決めるので、作り終えた小項目の不合格は、すでに作った成果物が core の変更に合わなくなったことを示す
 - 6: `--subitem` に渡せるのは成果物の小項目だけで、ほかの ID では成果物の小項目の一覧を出して終わる（終了コード 2）。`--subitem` は結果 JSON を書かず、判定でだけ行う検査を行わない。段階の成果物をすべて作り終えていれば、`--subitem` の代わりに `--no-write` を付けて段階全体を検査してよい
