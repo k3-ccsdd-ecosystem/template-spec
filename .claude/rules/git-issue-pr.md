@@ -1,6 +1,6 @@
 # ブランチ・コミット・Issue・PR
 
-- 段階の作業は作業ブランチ `stage-<段階番号>`（例: `stage-1`）で行う。無ければ、`git fetch origin main` の後に `git switch --no-track -c stage-<段階番号> origin/main` でリモートの main の最新から作る（手元の main は古いことがある）。main に直接コミット・push しない
+- 段階の作業は作業ブランチ `stage-<段階番号>`（例: `stage-1`）で行う（用意のしかたは下の「段階 1・2 の作業ブランチ」と「段階 3〜6 の作業ブランチ」）。無ければ、`git fetch origin main` の後に `git switch --no-track -c stage-<段階番号> origin/main` でリモートの main の最新から作る（手元の main は古いことがある）。main に直接コミット・push しない
 - コミットは小項目ごと。メッセージは「`<type>: <要約>`」で、小項目の成果物は「`docs: <小項目 ID> <成果物名>`」（例: `docs: 1-6 制約一覧`）。判定記録は「`docs: GATE-<n> 判定記録`」
 - `git add` はコミットするファイルを指定する（`git add .` や `git add -A` を使わない）
 - Issue のタイトルは「`<ID>: <要約>`」。本文に、背景、依頼内容、参照（リポジトリ、パス、コミット）を書く
@@ -9,13 +9,28 @@
 - force push（`-f` とその結合形、`--force`、`--force-with-lease`、`+<ref>`）をしない。履歴を書き換える必要が出たら人に相談する
 - リモートブランチを消さない（`--delete`、`-d`、`:<ブランチ>`）。マージ後の作業ブランチは、GitHub の自動削除（リポジトリ設定 `delete_branch_on_merge`）で消える
 
+## 手元にだけ残った作業ブランチ
+
+判定の PR のマージでリモートの作業ブランチが消えた後も、手元に前の `stage-<n>` が残る。`git rev-parse --verify --quiet origin/stage-<n>` が失敗する（リモートに無い）ときは、作業ブランチに切り替えた後に次を行う。
+
+1. `git log --format=%H origin/main..HEAD` が何も出さない（手元のブランチがリモートの main に含まれる）なら、`git pull --ff-only origin main` でリモートの main の最新に進めて使う
+2. 何か出たら、段階 1・2 ではそのまま使う（判定の PR の前は作業ブランチが手元にだけある）。段階 3〜6 では作業せず、リモートの main に無いコミットがあることを報告する（段階 3〜6 の作業ブランチはコミットごとに push するため）
+
+## 段階 1・2 の作業ブランチ
+
+段階 1・2 の成果物の skill と判定の skill は、始める前に次の 1〜3 を順に行う。push は判定の skill だけが行う。
+
+1. `git fetch --prune origin`
+2. `git branch --show-current` が `stage-<n>` でなければ `git switch stage-<n>`。失敗したら `git switch --no-track -c stage-<n> origin/main`（リモートの main の最新から作る）
+3. 「手元にだけ残った作業ブランチ」
+
 ## 段階 3〜6 の作業ブランチ
 
 段階 3〜6 の成果物の skill と判定の skill は、始める前に次の 1〜4 を順に行い、コミットの後に `git push -u origin stage-<n>` で push する（実装の PR が作業ブランチを base にするため）。
 
 1. `git fetch --prune origin`
 2. `git branch --show-current` が `stage-<n>` でなければ `git switch stage-<n>`（リモートにあれば追跡するブランチができる）。失敗したら `git switch --no-track -c stage-<n> origin/main`
-3. `git rev-parse --verify --quiet origin/stage-<n>` が成功したら、`git pull --ff-only origin stage-<n>` で取り込む
+3. `git rev-parse --verify --quiet origin/stage-<n>` が成功したら、`git pull --ff-only origin stage-<n>` で取り込む。失敗したら「手元にだけ残った作業ブランチ」
 4. 段階の開始を確かめる。満たさなければ作業せず報告する
    - 入力の固定（3-2、4-2、6-1）: その skill の手順で、前段階の判定記録を確かめる
    - 段階 3・4・6 の他の小項目: 作業ブランチに段階の入力記録（`docs/03-ui/inputs.md`、`docs/04-api/inputs.md`、`docs/06-integration/inputs.md`）がある
@@ -32,3 +47,13 @@
 - コードのコミットメッセージ: 「`feat: <ID> <要約>`」、レビューや CI の指摘の修正は「`fix: <ID> <要約>`」。小項目の試験のコード（5-5、6-4）は「`test: <小項目 ID> <要約>`」
 - Issue と PR の本文は、テンプレートの HTML コメントを消して `.ccsdd/runs/` に書き（コミットしない）、`--body-file` で渡す。Issue を再び開くコメントは 1 行にして `--comment` で渡す
 - Issue の範囲の外（他の画面・操作、成果物 `docs/`、依存とビルド・試験の設定、CI）を変えない。変更が要るときは、変えずに報告する
+
+## 変更を依頼する Issue
+
+実装ループ（3-7、5-4、6-3）が、入力（Issue が参照する成果物、受け入れ条件、構成規約）に無い事項をコードで決めたときや、6-3 で契約の不足に気づいたときに、その事項を書くべき成果物のリポジトリへ出す Issue。
+
+- 依頼の対象は製品リポジトリの成果物（spec、fe、be の `docs/`）。同じリポジトリの成果物なら、そのリポジトリに作る
+- 書くべき所が構成規約など core と雛形の配布物なら、Issue を作らずに報告する
+- 題は、変える ID で始める（「`<ID>: <要約>`」）。段階のラベルを付けない（依頼先の段階の Issue の完了の検査の対象にしない）
+- 本文に、変える事項と、その変更が要る成果物かコードの箇所を書く。本文は `.ccsdd/runs/issue-body-request-<実装の Issue 番号>-<ID>.md` に書き、`--body-file` で渡す（`commands.md`）
+- 作った Issue を、PR の本文の「入力に無く決めた事項」と報告に書く
