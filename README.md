@@ -53,13 +53,14 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
    git commit -m "chore: 雛形 template-spec の main（$(git rev-parse --short FETCH_HEAD)）に合わせる"
    ```
 
-4. ruleset とマージ後のブランチの自動削除を適用する。テンプレートからの作成でコピーされるのはファイル（選んだときはブランチも）で、ruleset とリポジトリの設定（`delete_branch_on_merge`）は引き継がれない。作ったリポジトリのルートで実行する:
+4. ruleset、マージ後のブランチの自動削除、secret scanning と push protection を適用する。テンプレートからの作成でコピーされるのはファイル（選んだときはブランチも）で、ruleset とリポジトリの設定（`delete_branch_on_merge`、`security_and_analysis`）は引き継がれない。作ったリポジトリのルートで実行する:
 
    ```bash
    gh api -X POST repos/<組織>/<製品>-spec/rulesets --input .github/rulesets/main.json
    gh api -X POST repos/<組織>/<製品>-spec/rulesets --input .github/rulesets/stage.json
    gh api repos/<組織>/<製品>-spec/rulesets --jq '.[].name'   # main と stage が出る
    gh api -X PATCH repos/<組織>/<製品>-spec -F delete_branch_on_merge=true --jq .delete_branch_on_merge   # true が出る
+   gh api -X PATCH repos/<組織>/<製品>-spec -f 'security_and_analysis[secret_scanning][status]=enabled' -f 'security_and_analysis[secret_scanning_push_protection][status]=enabled' --jq '.security_and_analysis.secret_scanning.status, .security_and_analysis.secret_scanning_push_protection.status'   # enabled が 2 行出る
    ```
 
 5. 雛形から複製された LICENSE と docs/decisions-local.md を消し（`git rm LICENSE docs/decisions-local.md`）、README.md を製品の README に書き換える
@@ -94,6 +95,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 - 1: この手順は template-spec の main の README で読む。作ったリポジトリの README は作った時点の写しで、古いことがある
 - 2: `stage-<n>` は使わない。`stage-<n>` からの PR は判定の PR として、CI の `gate-check` が判定記録まで検査し、不合格になる（「CI と ruleset」）
 - 3: `git restore --source` は、雛形の main に無いファイルを消して、雛形の main と同じ内容にする
+- 4: secret scanning は push された秘密情報（トークンや鍵）を検出し、push protection はそれを含む push を拒否する。公開リポジトリは追加の契約なしで使える。設定の変更にはリポジトリの管理者の権限が要る（core の L234）
 - 5: 製品リポジトリは LICENSE を置かない（全権利保留。D26）。README.md と docs/decisions-local.md は雛形の説明。製品の README は、この README を次のように書き換えて作る:
   - 冒頭: 製品名と 1 文の説明、製品の内容を書く成果物（企画書 `docs/01-planning/concept.md`、制約一覧 `docs/01-planning/constraints.md`）のパス。雛形の暫定決定は template-spec の `docs/decisions-local.md` へのリンクにする
   - 「製品リポジトリの作り方」: 段階の進め方（この節の 9・10）
@@ -180,7 +182,9 @@ core を更新したら、製品リポジトリごとに配り直す。雛形を
 - 6: 取り込んだ直後は、古い形の成果物が残るため、機械チェックが不合格になることがある。小項目を指定しない機械チェックは、まだ行っていない小項目の成果物も無いもの（`file.missing`）として不合格にするため、この不合格と見分けられない。`--subitem` は、合否をその小項目の成果物とその中の ID の指摘だけで決めるので、作り終えた小項目の不合格は、すでに作った成果物が core の変更に合わなくなったことを示す
 - 6: `--subitem` に渡せるのは成果物の小項目だけで、ほかの ID では成果物の小項目の一覧を出して終わる（終了コード 2）。`--subitem` は結果 JSON を書かず、判定でだけ行う検査を行わない。段階の成果物をすべて作り終えていれば、`--subitem` の代わりに `--no-write` を付けて段階全体を検査してよい
 - 7: 成果物の小項目は、起動し直すと現在のインプットから作り直して上書きする（[`.ccsdd/docs/stages/README.md`](./.ccsdd/docs/stages/README.md) の「作り直し」）
+- 7: 機械チェックに合格しても、成果物がテンプレートから写す文（人が行う手順の文、欄の名前、コマンド、URL）が 4 の PR で変わったら、その成果物の小項目を起動し直す。4 の PR の差分（`.ccsdd/templates/`）で確かめる。成果物を手で直さない（core の L237）
 - 8: 「再判定が要る段階」の警告の確かめ方は [`.ccsdd/docs/stages/README.md`](./.ccsdd/docs/stages/README.md) の「core への追従」の 7。`gh run view <実行 ID>` の実行 ID は、`gh pr checks` の出力の URL の `runs/` の次の数字。注釈は「段階 <n>（GATE-<n> …）の成果物か判定記録が、今の完了条件に不合格…」と出る
+- 8: 契機が複数あるときは、`契機:` の後に、契機ごとに「<契機の種類> <URL か理由>」を ` / `（前後に半角の空白）で区切って並べる（例: `"契機: core への追従 <4 の PR の URL> / 入力の更新 <Issue の URL>"`。core の L227）
 - `core-lock` は `core.lock` の版の sync-core で照合する（T12）。ci.yml は、core を雛形と同じ版以降に配り直してから写す
 - 雛形（template-spec）自身も同じ手順で更新する
 
