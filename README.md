@@ -133,10 +133,12 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 
 | 名前 | 種類 | 内容 |
 |---|---|---|
-| `core-lock` | CI の job | 配布物と `core.lock` の一致 |
-| `gate-check` | CI の job | 成果物と判定記録の検査、判定の後の成果物の変更の検査 |
+| `core-lock` | CI の job（actions の部品 `core-lock` を呼ぶ） | 配布物と `core.lock` の一致 |
+| `gate-check` | CI の job（actions の部品 `gate-check` を呼ぶ） | 成果物と判定記録の検査、判定の後の成果物の変更の検査 |
 | `main` | ruleset | 削除・force push の禁止、PR 必須、必須チェック |
 | `stage` | ruleset | `stage-*` の force push の禁止 |
+
+- actions の部品: job の中の手順は [actions](https://github.com/k3-ccsdd-ecosystem/actions) の部品にあり、`.github/workflows/ci.yml` が 40 桁のコミット SHA で固定して呼ぶ。workflow には、トリガー、権限、job の名前、リポジトリの checkout だけが残る。部品の入力と版の上げ方は actions の README
 
 - `core-lock`: `core.lock` の `commit` の core を取得し、その `scripts/sync-core.sh --check` で、`.ccsdd/` と `.claude/` の配布物（`runs/` を除く）を `core.lock` と照合する（hash、実行権限、ファイルの過不足。T12）
 - `gate-check`: `node .ccsdd/gate-checker/dist/gate-check.mjs --pr-check --base <差分の起点> --branch <PR を出すブランチ> --github --root .` を実行する（T6）。main への PR では `--main` を足す。検査する段階（判定記録 `gates/gate-<n>.md` がある段階と、PR の作業ブランチが `stage-<n>` ならその段階。どちらも無ければ検査しない）、失敗と警告の分け方、判定の後の成果物の変更の検査は gate-checker が決める（[`gate-checker.md`](./.ccsdd/docs/gate-checker.md) の「PR ごとの検査」）
@@ -149,7 +151,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 
 ## 4. core への追従
 
-core を更新したら、製品リポジトリごとに配り直す。雛形を更新しても、既に作った製品リポジトリには届かない。
+core を更新したとき、または雛形の CI が呼ぶ actions の部品の版を上げたとき、製品リポジトリごとに次の手順を行う。部品の版だけを上げたときも同じ手順で、2 で変わるファイルは無く、4 で CI の定義が雛形の版に置き換わる。雛形を更新しても、既に作った製品リポジトリには届かない。
 
 1. 製品リポジトリで、リモートの main から追従の作業ブランチ（`stage-<n>` 以外の名前）を作る（例: `git fetch origin main` → `git switch --no-track -c chore/sync-core origin/main`）
 2. core のクローンを main の最新にし（`git switch main` → `git pull --ff-only origin main`）、`scripts/sync-core.sh --target <製品リポジトリのパス> --ref main` を実行する。オプションと再実行の挙動は [core の README の「配布」](https://github.com/k3-ccsdd-ecosystem/core#配布)
