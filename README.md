@@ -12,7 +12,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 4. core への追従
 5. ライセンス
 
-段階の進め方と判定は `.ccsdd/docs/` にある（段階ごとの小項目は [`stages/`](./.ccsdd/docs/stages/)、判定の流れと完了条件は [`gates.md`](./.ccsdd/docs/gates.md)、gate-checker の使い方は [`gate-checker.md`](./.ccsdd/docs/gate-checker.md)、ID は [`ids.md`](./.ccsdd/docs/ids.md)）。雛形で置いた暫定の決定は [docs/decisions-local.md](./docs/decisions-local.md)（T 系）。
+段階の進め方と判定は `.ccsdd/docs/` にある（段階ごとの手順は [`how-to/stages/`](./.ccsdd/docs/how-to/stages/)、段階に共通の操作は [`how-to/common.md`](./.ccsdd/docs/how-to/common.md)、段階ごとの小項目と書く範囲は [`reference/process/stages/`](./.ccsdd/docs/reference/process/stages/)、判定の流れと完了条件は [`reference/process/gates.md`](./.ccsdd/docs/reference/process/gates.md)、gate-checker の使い方は [`reference/tools/gate-checker.md`](./.ccsdd/docs/reference/tools/gate-checker.md)、ID は [`reference/process/ids.md`](./.ccsdd/docs/reference/process/ids.md)）。雛形で置いた暫定の決定は [docs/decisions-local.md](./docs/decisions-local.md)（T 系）。
 
 ## 1. 製品リポジトリの作り方
 
@@ -64,7 +64,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
    ```
 
 5. 雛形から複製された LICENSE と docs/decisions-local.md を消し（`git rm LICENSE docs/decisions-local.md`）、README.md を製品の README に書き換える
-6. 雛形の core が最新かを確かめる。2 つのコミットが違えば core が雛形より新しいので、「core への追従」の 2・3 の手順で core の main を配り直す（T14）:
+6. 雛形の core が最新かを確かめる。2 つのコミットが違えば core が雛形より新しいので、「core への追従」の 2 と 4 の照合のコマンドで core の main を配り直す（T14）:
 
    ```bash
    grep '"commit"' core.lock
@@ -78,7 +78,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
    CCSDD_DRY_RUN=1 bash .ccsdd/scripts/run-stage.sh 1 1-2   # 起動するコマンドを表示する
    ```
 
-8. 変更をコミットして push し、PR を作る。CI（`core-lock`、`gate-check`）の合格を確かめてマージする:
+8. 変更をコミットして push し、PR を作る。CI（`core-lock`、`gate-check`）の合格を確かめてマージする。CI の `gate-check` は、判定記録（`gates/gate-<n>.md`）のある段階と、PR を出したブランチが `stage-<n>` のときのその段階だけを検査する。作った直後はどちらも無いため、7 の手元の gate-check が不合格でも、CI の `gate-check` は段階を検査せずに合格する（ログに「判定記録（gates/gate-<n>.md）が無く、作業ブランチも stage-<n> ではないため、成果物と判定記録を検査しない」と出る）:
 
    ```bash
    git status --short                         # 変えたファイルが出る（LICENSE と docs/decisions-local.md の削除、README.md、配り直したときの .ccsdd/ .claude/ core.lock）
@@ -90,7 +90,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
    gh pr merge --squash                       # 「Squashed and merged pull request」が出る
    ```
 9. ローカルの main に切り替えて最新にし、2 の作業ブランチを消す（`git switch main` → `git pull --ff-only origin main` → `git branch -D init/<製品>-spec`）
-10. 段階 1 を起動する: `bash .ccsdd/scripts/run-stage.sh 1 <小項目 ID>`。小項目の順序と引数は [`.ccsdd/docs/stages/stage-01.md`](./.ccsdd/docs/stages/stage-01.md) の「作業の進め方」、起動の仕組みは [core の README の「段階の実行」](https://github.com/k3-ccsdd-ecosystem/core#段階の実行)
+10. 段階 1 を起動する: `bash .ccsdd/scripts/run-stage.sh 1 <小項目 ID>`。小項目の順序と引数は [`.ccsdd/docs/how-to/stages/stage-01.md`](./.ccsdd/docs/how-to/stages/stage-01.md) の「手順の表」、起動のしかたは [`.ccsdd/docs/how-to/common.md`](./.ccsdd/docs/how-to/common.md) の「ヘッドレスの起動」
 
 - 1: この手順は template-spec の main の README で読む。作ったリポジトリの README は作った時点の写しで、古いことがある
 - 2: `stage-<n>` は使わない。`stage-<n>` からの PR は判定の PR として、CI の `gate-check` が判定記録まで検査し、不合格になる（「CI と ruleset」）
@@ -109,7 +109,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 
 ## 2. ディレクトリとファイル
 
-配置の意味は [core の README の「構成」](https://github.com/k3-ccsdd-ecosystem/core#構成)にある「製品リポジトリ（spec）の配置」と同じ。この表は変更のしかたを示す。
+配置の意味は [`.ccsdd/docs/reference/process/common.md`](./.ccsdd/docs/reference/process/common.md) の「パスの書き方」にある製品リポジトリの配置と同じ。この表は変更のしかたを示す。
 
 | パス | 中身 | 変更のしかた |
 |---|---|---|
@@ -141,53 +141,71 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 - actions の部品: job の中の手順は [actions](https://github.com/k3-ccsdd-ecosystem/actions) の部品にあり、`.github/workflows/ci.yml` が 40 桁のコミット SHA で固定して呼ぶ。workflow には、トリガー、権限、job の名前、リポジトリの checkout だけが残る。部品の入力と版の上げ方は actions の README
 
 - `core-lock`: `core.lock` の `commit` の core を取得し、その `scripts/sync-core.sh --check` で、`.ccsdd/` と `.claude/` の配布物（`runs/` を除く）を `core.lock` と照合する（hash、実行権限、ファイルの過不足。T12）
-- `gate-check`: `node .ccsdd/gate-checker/dist/gate-check.mjs --pr-check --base <差分の起点> --branch <PR を出すブランチ> --github --root .` を実行する（T6）。main への PR では `--main` を足す。検査する段階（判定記録 `gates/gate-<n>.md` がある段階と、PR の作業ブランチが `stage-<n>` ならその段階。どちらも無ければ検査しない）、失敗と警告の分け方、判定の後の成果物の変更の検査は gate-checker が決める（[`gate-checker.md`](./.ccsdd/docs/gate-checker.md) の「PR ごとの検査」）
+- `gate-check`: `node .ccsdd/gate-checker/dist/gate-check.mjs --pr-check --base <差分の起点> --branch <PR を出すブランチ> --github --root .` を実行する（T6）。main への PR では `--main` を足す。検査する段階（判定記録 `gates/gate-<n>.md` がある段階と、PR の作業ブランチが `stage-<n>` ならその段階。どちらも無ければ検査しない）、失敗と警告の分け方、判定の後の成果物の変更の検査は gate-checker が決める（[`reference/tools/gate-checker.md`](./.ccsdd/docs/reference/tools/gate-checker.md) の「PR ごとの検査」）
   - 差分の起点: PR では base の先端（`HEAD^1`。actions/checkout が取り出す `refs/pull/<番号>/merge` の 1 番目の親）、main への push では push の前のコミット。履歴を読むため、checkout は `fetch-depth: 0`
   - 失敗: PR が変えた段階（成果物の置き場か判定記録を変えた段階）と `stage-<n>` の段階の不合格。main への PR が、判定記録のある段階の成果物を変え、判定記録を変えていないとき（判定の後の成果物の変更は再判定の PR でだけ main に入る）
-  - 警告: PR が変えていない段階の不合格は失敗にせず、「再判定が要る段階」として、PR の注釈と実行の要約（Summary）に出す。警告に出た段階は再判定する（「core への追従」の 8）
+  - 警告: PR が変えていない段階の不合格は失敗にせず、「再判定が要る段階」として、PR の注釈と実行の要約（Summary）に出す。警告に出た段階は再判定する（「core への追従」の 7）
 - 判定の PR（`stage-<n>` → main）は、判定者が判定記録の「人の判定」を書くまで `gate-check` が不合格になる。書いて CI が合格したら、判定者がマージコミットでマージする（GitHub の「Create a merge commit」）。squash と rebase では、判定記録の「対象」のコミットが main の履歴に残らず、以後の `gate-check` が不合格になる（core の L191）
 - ruleset `main` の必須チェックは `core-lock` と `gate-check`。承認の件数は 0（T7）
 - `stage-<n>` はマージ後に GitHub の自動削除（`delete_branch_on_merge`）で消える。ruleset `stage` は削除を禁止しない（T8）
 
 ## 4. core への追従
 
-core を更新したとき、または雛形の CI が呼ぶ actions の部品の版を上げたとき、製品リポジトリごとに次の手順を行う。部品の版だけを上げたときも同じ手順で、2 で変わるファイルは無く、4 で CI の定義が雛形の版に置き換わる。雛形を更新しても、既に作った製品リポジトリには届かない。
+core を更新したとき、または雛形の CI が呼ぶ actions の部品の版を上げたとき、作った製品リポジトリごとに行う。雛形を更新しても、既に作った製品リポジトリには届かない。手順と確かめ方は [`.ccsdd/docs/how-to/common.md`](./.ccsdd/docs/how-to/common.md) の「core への追従」、決まりは [`.ccsdd/docs/reference/process/common.md`](./.ccsdd/docs/reference/process/common.md) の「core への追従」にある。この節は、その手順の番号ごとに、spec で使うコマンドと写すファイルを示す。
 
-1. 製品リポジトリで、リモートの main から追従の作業ブランチ（`stage-<n>` 以外の名前）を作る（例: `git fetch origin main` → `git switch --no-track -c chore/sync-core origin/main`）
-2. core のクローンを main の最新にし（`git switch main` → `git pull --ff-only origin main`）、`scripts/sync-core.sh --target <製品リポジトリのパス> --ref main` を実行する。オプションと再実行の挙動は [core の README の「配布」](https://github.com/k3-ccsdd-ecosystem/core#配布)
-3. 製品リポジトリで `git add .ccsdd .claude core.lock` を実行してから、core のクローンで `scripts/sync-core.sh --target <製品リポジトリのパス> --check` を実行し、不一致が 0 件であることを確かめる
-4. 雛形から写すファイルを写す。「ディレクトリとファイル」の変更のしかたが「雛形に合わせる」のファイルを雛形の版で置き換える。変更をコミットし、PR を作ってマージする（main は PR 必須）
-5. 段階の作業ブランチ `stage-<n>` があれば、4 のマージの後に、`stage-<n>` にリモートの main を取り込む。リモートに `stage-<n>` があれば push する:
+1. 追従の作業ブランチを作る:
+
+   ```bash
+   git fetch origin main
+   git switch --no-track -c chore/sync-core origin/main
+   ```
+
+2. core のクローンで配布スクリプトを実行する。雛形の種類（spec）は `core.lock` から読むので、`--type` は付けない:
+
+   ```bash
+   git switch main
+   git pull --ff-only origin main
+   scripts/sync-core.sh --target <製品リポジトリのパス> --ref main
+   ```
+
+3. 雛形から写すファイルを写す。spec で写すのは、「ディレクトリとファイル」で変更のしかたが「雛形に合わせる」のファイル（`.gitignore`、`.gitattributes`、`.github/workflows/ci.yml`、`.github/rulesets/`）だけ。spec に骨組みのファイルは無い:
+
+   ```bash
+   git fetch https://github.com/k3-ccsdd-ecosystem/template-spec main
+   git restore --source=FETCH_HEAD --staged --worktree -- .gitignore .gitattributes .github/workflows .github/rulesets
+   git status --short   # 雛形と違っていたファイルだけが出る
+   ```
+
+4. 配布物を照合してコミットし、PR を作ってマージする。照合は、製品リポジトリで `git add .ccsdd .claude core.lock` を実行してから、core のクローンで行う:
+
+   ```bash
+   scripts/sync-core.sh --target <製品リポジトリのパス> --check   # 不一致 0 件
+   ```
+
+5. 段階の作業ブランチ `stage-<n>` に main を取り込む:
 
    ```bash
    git fetch origin
    git switch stage-<n>
    git merge --ff-only origin/stage-<n>   # リモートに stage-<n> があるときだけ。ローカルの stage-<n> をリモートに合わせる
-   git merge --no-edit origin/main
+   git merge --no-edit origin/main        # --no-edit: マージコミットのメッセージのエディタを開かない
    git push origin stage-<n>              # リモートに stage-<n> があるときだけ
    ```
 
-6. 5 の後に、成果物を作り終えた小項目ごとに、次の機械チェックを実行する:
+6. 作り終えた小項目ごとに機械チェックを行い、不合格の小項目を `bash .ccsdd/scripts/run-stage.sh <n> <小項目 ID>` で起動し直す:
 
    ```bash
    node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --root . --subitem <小項目 ID>
    ```
 
-7. 6 の機械チェックで不合格になった小項目を `run-stage.sh` で起動し直して、成果物を作り直す
-8. 4 の PR の `gate-check` が「再判定が要る段階」に出した段階を再判定する。判定の小項目に契機を渡して起動する（`bash .ccsdd/scripts/run-stage.sh <n> <判定の小項目 ID> "契機: core への追従 <4 の PR の URL>"`）。進め方は [`.ccsdd/docs/stages/README.md`](./.ccsdd/docs/stages/README.md) の「再判定」
+7. 再判定する。判定の小項目に契機を渡して起動する:
 
-- 追従の PR は、配布物と雛形から写すファイルだけを変え、成果物と判定記録を変えない。判定済みの段階が新しい完了条件に不合格でも、`gate-check` はその段階を失敗にせず警告に出すので、追従の PR はマージできる（「CI と ruleset」）
-- 2: sync-core が配るのは `.ccsdd/`、`.claude/`、`core.lock` だけ。`--ref main` で、`core.lock` の `ref` に `main` を記録する。省くと、core のクローンの今のブランチ名（detached HEAD ではコミット）が入る。配った版は `commit` で照合する（`core-lock` も `commit` の版の core を取得する）
-- 3: `--check` は、git の index に無い配布物を不一致にする（コミットに入らないため）
-- 5: 段階 1・2 の作業ブランチは、判定の PR を作るまでリモートに無いことがある。手元にだけある `stage-<n>` は、手元で取り込み、push しない。rebase と force push はしない（ruleset `stage` は force push を禁じる。マージコミットの push は禁じない）
-- 5: `--no-edit` は、マージコミットのメッセージを既定のまま使う。付けないと、人の端末ではメッセージのエディタが開く
-- 6: 取り込んだ直後は、古い形の成果物が残るため、機械チェックが不合格になることがある。小項目を指定しない機械チェックは、まだ行っていない小項目の成果物も無いもの（`file.missing`）として不合格にするため、この不合格と見分けられない。`--subitem` は、合否をその小項目の成果物とその中の ID の指摘だけで決めるので、作り終えた小項目の不合格は、すでに作った成果物が core の変更に合わなくなったことを示す
-- 6: `--subitem` に渡せるのは成果物の小項目だけで、ほかの ID では成果物の小項目の一覧を出して終わる（終了コード 2）。`--subitem` は結果 JSON を書かず、判定でだけ行う検査を行わない。段階の成果物をすべて作り終えていれば、`--subitem` の代わりに `--no-write` を付けて段階全体を検査してよい
-- 7: 成果物の小項目は、起動し直すと現在のインプットから作り直して上書きする（[`.ccsdd/docs/stages/README.md`](./.ccsdd/docs/stages/README.md) の「作り直し」）
-- 7: 機械チェックに合格しても、成果物がテンプレートから写す文（人が行う手順の文、欄の名前、コマンド、URL）が 4 の PR で変わったら、その成果物の小項目を起動し直す。4 の PR の差分（`.ccsdd/templates/`）で確かめる。成果物を手で直さない（core の L237）
-- 8: 「再判定が要る段階」の警告の確かめ方は [`.ccsdd/docs/stages/README.md`](./.ccsdd/docs/stages/README.md) の「core への追従」の 7。`gh run view <実行 ID>` の実行 ID は、`gh pr checks` の出力の URL の `runs/` の次の数字。注釈は「段階 <n>（GATE-<n> …）の成果物か判定記録が、今の完了条件に不合格…」と出る
-- 8: 契機が複数あるときは、`契機:` の後に、契機ごとに「<契機の種類> <URL か理由>」を ` / `（前後に半角の空白）で区切って並べる（例: `"契機: core への追従 <4 の PR の URL> / 入力の更新 <Issue の URL>"`。core の L227）
-- `core-lock` は `core.lock` の版の sync-core で照合する（T12）。ci.yml は、core を雛形と同じ版以降に配り直してから写す
+   ```bash
+   bash .ccsdd/scripts/run-stage.sh <n> <判定の小項目 ID> "契機: core への追従 <4 の PR の URL>"
+   ```
+
+- spec では、how-to の 8（骨組みの取り込み）と 9（構成規約の変更）は行わない（spec に骨組みと構成規約は無い）
+- `core-lock` は `core.lock` の版の sync-core で照合する（T12）。`.github/workflows/ci.yml` は、core を雛形と同じ版以降に配り直してから写す
 - 雛形（template-spec）自身も同じ手順で更新する
 
 ## 5. ライセンス
