@@ -2,7 +2,7 @@
 
 CCSDD エコシステム（Claude Code を前提にしたスペック駆動開発）の spec リポジトリの雛形。GitHub のテンプレートとして製品の spec リポジトリ（例: `todo-spec`）を作り、段階 1（企画）と段階 2（UX 設計）を `claude -p` で進める。[core](https://github.com/k3-ccsdd-ecosystem/core) の配布物（`.ccsdd/`、`.claude/`、`core.lock`）、成果物ディレクトリ、CI、ruleset の定義を持つ。
 
-製品リポジトリでは、この README を製品の README に書き換え、`docs/decisions-local.md` を消す（「製品リポジトリの作り方」の 5）。
+製品リポジトリでは、この README を、製品の説明とこの README の手順へのリンクだけを持つ製品の README に書き換え、`docs/decisions-local.md` を消す（「製品リポジトリの作り方」の 5）。
 
 この README の構成:
 
@@ -92,14 +92,13 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 9. ローカルの main に切り替えて最新にし、2 の作業ブランチを消す（`git switch main` → `git pull --ff-only origin main` → `git branch -D init/<製品>-spec`）
 10. 段階 1 を起動する: `bash .ccsdd/scripts/run-stage.sh 1 <小項目 ID>`。小項目の順序と引数は [`.ccsdd/docs/how-to/stages/stage-01.md`](./.ccsdd/docs/how-to/stages/stage-01.md) の「手順の表」、起動のしかたは [`.ccsdd/docs/how-to/common.md`](./.ccsdd/docs/how-to/common.md) の「ヘッドレスの起動」
 
-- 1: この手順は template-spec の main の README で読む。作ったリポジトリの README は作った時点の写しで、古いことがある
+- 1: この手順は template-spec の main の README で読む。作ったリポジトリの README には手順を残さない（5）
 - 2: `stage-<n>` は使わない。`stage-<n>` からの PR は判定の PR として、CI の `gate-check` が判定記録まで検査し、不合格になる（「CI と ruleset」）
 - 3: `git restore --source` は、雛形の main に無いファイルを消して、雛形の main と同じ内容にする
 - 4: secret scanning は push された秘密情報（トークンや鍵）を検出し、push protection はそれを含む push を拒否する。公開リポジトリは追加の契約なしで使える。設定の変更にはリポジトリの管理者の権限が要る（core の L234）
-- 5: 製品リポジトリは LICENSE を置かない（全権利保留。D26）。README.md と docs/decisions-local.md は雛形の説明。製品の README は、この README を次のように書き換えて作る:
-  - 冒頭: 製品名と 1 文の説明、製品の内容を書く成果物（企画書 `docs/01-planning/concept.md`、制約一覧 `docs/01-planning/constraints.md`）のパス。雛形の暫定決定は template-spec の `docs/decisions-local.md` へのリンクにする
-  - 「製品リポジトリの作り方」: 段階の進め方（この節の 9・10）
-  - ほかの節: 雛形だけの記述を除いて残す。「ディレクトリとファイル」の表から `docs/decisions-local.md` と `LICENSE` の行を、「core への追従」から雛形自身の更新の注記を除き、「ライセンス」は LICENSE を置かないことだけにする。「core への追従」には、手順の更新の確かめ先として template-spec の README の「core への追従」へのリンクを添える
+- 5: 製品リポジトリは LICENSE を置かない（全権利保留。D26）。README.md と docs/decisions-local.md は雛形の説明。製品の README は手順を持たず（手順の写しは作った時点のもので古くなるため。core の L328）、次の 2 つだけを書く:
+  - 製品の説明: 製品名と 1 文の説明、製品の内容を書く成果物（企画書 `docs/01-planning/concept.md`、制約一覧 `docs/01-planning/constraints.md`）のパス。LICENSE を置かないこと
+  - 手順へのリンク: template-spec の main の README（`https://github.com/k3-ccsdd-ecosystem/template-spec/blob/main/README.md`）の「1. 製品リポジトリの作り方」（段階の進め方はその 9・10）と「4. core への追従」。雛形の暫定決定は template-spec の `docs/decisions-local.md` へのリンクにする
 - 7: `--no-write` を外すと `gates/gate-1.result.json` が書かれる。この結果はコミットしない
 - 8: PR のタイトルは、ID の無い PR の形（`<type>: <要約>`。[`.claude/rules/git-issue-pr.md`](./.claude/rules/git-issue-pr.md)）
 - 8: 3 で雛形の main に合わせたコミットがあれば、それも同じ PR に入る。変えたファイルが無ければ（`git status --short` が何も出さず、3 のコミットも無い）、コミットと PR を作らずに 9 へ進む
@@ -176,7 +175,7 @@ core を更新したとき、または雛形の CI が呼ぶ actions の部品�
    git status --short   # 雛形と違っていたファイルだけが出る
    ```
 
-4. 配布物を照合してコミットし、PR を作ってマージする。照合は、製品リポジトリで `git add .ccsdd .claude core.lock` を実行してから、core のクローンで行う:
+4. 配布物を照合してコミットし、PR を作ってマージする。PR の本文に書く事項（core の前の版と新しい版、写した雛形のファイルと雛形のコミット）は、how-to の「core への追従」の 4 の注記にある。照合は、製品リポジトリで `git add .ccsdd .claude core.lock` を実行してから、core のクローンで行う:
 
    ```bash
    scripts/sync-core.sh --target <製品リポジトリのパス> --check   # 不一致 0 件
@@ -206,7 +205,8 @@ core を更新したとき、または雛形の CI が呼ぶ actions の部品�
 
 - spec では、how-to の 8（骨組みの取り込み）と 9（構成規約の変更）は行わない（spec に骨組みと構成規約は無い）
 - `core-lock` は `core.lock` の版の sync-core で照合する（T12）。`.github/workflows/ci.yml` は、core を雛形と同じ版以降に配り直してから写す
-- 雛形（template-spec）自身も同じ手順で更新する
+- 製品の README は写さない。手順の写しを持つ製品は、追従の PR のマージの後に、README を「製品リポジトリの作り方」の 5 の形に直す PR を別に出す（追従の PR は配布物と雛形から写すファイルだけを変える）
+- 雛形（template-spec）自身も同じ手順で更新する。ただし 3（雛形から写す）と 5〜7（how-to の 5〜9）は行わない。写す元が雛形自身で、雛形は段階の成果物と作業ブランチを持たないため
 
 ## 5. ライセンス
 
