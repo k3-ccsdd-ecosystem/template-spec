@@ -37,6 +37,7 @@ node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --root .
 | `--export-inputs <dir>` | 段階の入力記録の固定先を `<dir>` に取り出す。検査はしない |
 | `--pr-body <file>`、`--issue <file>` | 実装の PR の本文の検査（[gates.md](../process/gates.md) の「PR ごとの検査」の「実装の PR の本文の検査」）を行う。成果物は検査しない |
 | `--defs-root <path>` | `--pr-body` で、ID の解決に `<path>` の成果物の定義（入力記録の固定先を含む）も使う。`--root` と `<path>` のどちらかで定義されていれば解決とする。`<path>` は作業ブランチ `stage-<n>` の取り出し先（gates.md の「実装の PR の本文の検査」の本文の読み方） |
+| `--defs-ref <ref>` | `--pr-body` で、ID の解決に、`--root` のリポジトリの git の ref `<ref>` の木の成果物の定義（入力記録の固定先を含む）も使う。`--root` と `<ref>` のどちらかで定義されていれば解決とする。`<ref>` は `git fetch` の後のリモートの作業ブランチ（例: `origin/stage-<n>`）。実装ループの skill が PR を出す前の検査に使う（L399） |
 | `--pr-check` | PR ごとの成果物と判定記録の検査と、判定の後の成果物の変更の検査を行う（下の「PR ごとの検査」）。`--stage` は要らない |
 | `--base <rev>` | `--pr-check` の差分の起点。PR では base の先端（`refs/pull/<n>/merge` の checkout では `HEAD^1`）、main への push では push の前のコミット |
 | `--branch <name>` | `--pr-check` で、PR を出すブランチ（`stage-<n>` ならその段階も検査する） |
@@ -46,8 +47,9 @@ node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --root .
 | `-v`、`--version` | バージョンを表示する |
 
 - `--pr-body`、`--export-inputs`、`--record`、`--subitem` は同時に指定できない
-- `--defs-root` は `--pr-body` とだけ使う。`<path>` がディレクトリでなければ終了コード 2
-- `--pr-check` は `--base` が必須で、`--stage`、`--record`、`--subitem`、`--no-write`、`--export-inputs`、`--pr-body`、`--issue`、`--defs-root` と同時に指定できない。`--base`、`--branch`、`--main`、`--github` は `--pr-check` とだけ使う
+- `--defs-root` と `--defs-ref` は `--pr-body` とだけ使い、同時に指定できない。`<path>` がディレクトリでないときと、`<ref>` のコミットを読めないとき（`--root` が git の作業ツリーでないときを含む）は終了コード 2
+- `--defs-ref` は、`<ref>` の木を一時ディレクトリに取り出して定義を読み、検査の後に消す。作業ツリーとブランチは変えない
+- `--pr-check` は `--base` が必須で、`--stage`、`--record`、`--subitem`、`--no-write`、`--export-inputs`、`--pr-body`、`--issue`、`--defs-root`、`--defs-ref` と同時に指定できない。`--base`、`--branch`、`--main`、`--github` は `--pr-check` とだけ使う
 - `--subitem` では結果 JSON を書かない。各小項目の skill が自分の成果物を確かめるのに使う
 - `--record-state` は `--stage` と `--root` とだけ使う。`origin/main` と `HEAD` の `gates/gate-<n>.md` を比べ、`none`（どちらにも無い）、`merged`（`origin/main` にあり、`HEAD` と同じ）、`changed`（`HEAD` にあり、`origin/main` に無いか違う）、`removed`（`origin/main` にあり、`HEAD` に無い）のどれかを出す。取得はしない
 - `--issue` の `<file>` は、`gh issue view <番号> --json number,title,body` の出力
@@ -78,7 +80,7 @@ node .ccsdd/gate-checker/dist/gate-check.mjs --pr-check --base "$BEFORE" --githu
 1. 検査する段階: 作業ツリーに判定記録 `gates/gate-<n>.md` がある段階と、`--branch` が `stage-<n>` ならその段階
 2. 変えた段階: `--base` と HEAD の分岐点から HEAD までの差分に、`docs/<段階番号 2 桁>-<英名>/` か `gates/gate-<n>.md`・`gates/gate-<n>.result.json` のファイルがある段階
 3. 検査する段階ごとに `--record` と同じ検査を行い、不合格なら、変えた段階と `--branch` の段階は失敗、ほかは警告（再判定が要る段階）にする。完了条件の規則が無い段階は失敗
-4. `--main` では、分岐点に判定記録がある段階の `docs/<段階番号 2 桁>-<英名>/` を変え、`gates/gate-<n>.md` を変えていなければ失敗（指摘のコード `pr.rejudge.required`）
+4. `--main` では、分岐点に判定記録がある段階の `docs/<段階番号 2 桁>-<英名>/` を変え、`gates/gate-<n>.md` を変えていなければ失敗（指摘のコード `pr.rejudge.required`）。規則が `afterGate` で宣言した判定の後に作る成果物（12-3 リリース記録）の変更は数えない
 
 - 結果は標準出力に出し、ファイルに書かない（`--json` では段階ごとの結果を含む JSON）
 - `--github` の注釈: 警告は `::warning title=再判定が要る段階: GATE-<n>::…`、失敗は `::error title=GATE-<n> が不合格::…`、判定の後の成果物の変更は変えたファイルを `file` にした `::error`。不合格の段階の検査の詳細は `::group::` でまとめる。注釈はチェックの結果に含まれ、ワークフローの実行の要約と PR の Checks に出る。要約（`GITHUB_STEP_SUMMARY`）は、ワークフローの実行の要約のページに段階ごとの表で出る
@@ -255,6 +257,77 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 | `coverage[].inHeading` | `referencedIn` の参照を、この正規表現に合う見出しの行に限る。最初の捕捉グループがその ID であること（例: Runbook の `初動: ALT-<n>`） |
 
 - `previous` は前の段階の検査をすべて動かすため、`--subitem` では行わない
+
+### 段階 10 で足したキー
+
+[gates.md](../process/gates.md) の「段階 10 の完了条件」を、宣言で表すためのキー。
+
+| キー | 内容 |
+|---|---|
+| `tables[].noneKinds` | `none` の語で始めた節の本文に、これらの種類の ID が 1 つ以上あること。無ければ `table.none.kind`（エラー）。`none` と合わせて使う（例: 連携先の「なし（理由）」の根拠の `CST`） |
+| `tables[].lookup` | 列 `column` の値（前後の `` ` `` を外したもの。`skip` の値の行を除く）が、同じ文書の節 `section` の表の列 `key` にあること。無ければ `table.lookup.missing`（エラー）。`inputs`（引いた行の列 → 入力記録の「入力」）があれば、引いた行のその列の値が入力記録の行のコミットと同じこと。違えば `table.cell.input`（エラー） |
+| `artifacts[].companions` | 成果物と一緒に要るファイル（`path`）。`section` と `column` があれば、`path` の `{id}` を、その節の表の列の各値に置き換えたパスのそれぞれ。無ければ `file.companion.missing`（エラー。例: 負荷試験のシナリオごとのスクリプト） |
+| `scopes[].emptyWithoutTable` | 表から作る集合で、節に列のそろった表が無ければ（「該当なし」「なし（理由）」など）空の集合にする。文書か節が無いときは集合を決められない（`childrenOf` とは合わせられない） |
+| `coverage[].inRow` | `referencedIn` の参照を、表の列 `column` の値（前後の `` ` `` を外したもの）が `equals` の行に限る（例: 解消した不具合のシナリオに、結果が合格の行がある） |
+
+- `gateOnly` の表の規則の `patterns` に合わない値も、`allowedValues` と同じく `table.cell.gate`（エラー）にする。判定でだけ求める形（例: 上限に「未決定」が無い）を、`--subitem` で受け付ける形と分けて表すため
+- `gateOnly` の表の規則の `lookup` は、引けない値を報告しない（判定でない規則が報告する）。`inputs` の照合だけを行う
+
+### 段階 11 で足したキー
+
+[gates.md](../process/gates.md) の「段階 11 の完了条件」を、宣言で表すためのキー。
+
+| キー | 内容 |
+|---|---|
+| `tables[].inBlock` | 列 `columns` の値（前後の `` ` `` を外したもの）が、同じ文書の節 `section` のコードブロックの中にあること。無ければ `table.block.missing`（エラー。例: 要素の名前がデータフロー図にある） |
+| `tables[].memberOf` | 列 `column` の値が、`from` のどれかの表（`file` を省くと同じ文書）の列の値にあること。無ければ `table.cell.unknown`（エラー。例: 送り手が「要素」にある） |
+| `tables[].uniqueRows` | 列 `columns` の値の組が表の中で重ならないこと。重なれば `table.row.duplicate`（エラー） |
+| `tables[].expectedRows` | `from` の表の各行の列 `column` の値と、その行の列 `by` の値ごとの `values` の各値の組が、この表の列 `columns` の行にあること。無ければ `table.row.missing`（エラー。例: 要素の種類ごとに検討する STRIDE の種類） |
+| `tables[].refRows` | 列 `column` の `idKind` の ID ごとに、別の表の列 `key` でその ID の行を引き、`same`（この表の列 → 引いた行の列）の値が同じこと。違えば `table.cell.mismatch`（エラー）。引けない ID は飛ばす |
+| `tables[].lookup.after` | 引いた行の列 `column` の日時（`YYYY-MM-DD HH:MM`）が、同じ文書の節 `section` の表の列 `of` の日時のどれよりも後であること。違えば `table.cell.order`（エラー。例: 再試験の実行が対策の適用の後） |
+| `tables[].rowValues[].sameAs` | 行の値が、別ファイルの表のセルの値と同じこと。違えば `table.cell.mismatch`（エラー）。セルが無ければ、元の文書の検査が報告する |
+| `coverage[].inColumn`（配列） | `referencedIn` の参照を、配列のどれかの列のセルに限る |
+| `countermeasures` | 対策の案の選択と置き場。`choice`（小項目 11-4）は、判断が `chosen` の行の案が案の表の同じ脅威にあり（`choice.missing`）、置き場が `unselectable` でない（`choice.unselectable`）こと。`report`（11-8）は、選んだ案の置き場が `exempt` でない行の `links` の列が正規表現に合う（`choice.link`）こと。`modules`（判定でだけ）は、選んだ案と `places` の置き場のディレクトリがあり（`module.missing`）、`unlisted` の直下のディレクトリがそのどれかで（`module.unlisted`）、`resource.in` の置き場に `resource.type` のリソースがある（`module.resource`）こと。どれもエラー |
+| `ignoreFile` | 脆弱性スキャンの除外のファイル（`.trivyignore.yaml`）。YAML として読め、種類が `misconfigurations` か `vulnerabilities` で、各項目に `id` があり、`expired_at` が引用符なし（`ignore.format`）、`statement` が `idKind` の ID で始まり（`ignore.statement`）、その ID の判断が `allowed` のどれかで（`ignore.decision`）、`expired_at` が `expiry` のセルと同じ（`ignore.expiry`）こと。どれもエラー。ファイルが無ければ検査しない（`skip`） |
+
+- `countermeasures` の検査の ID は `countermeasures:choice`、`countermeasures:report`、`countermeasures:modules`、`ignoreFile` の検査の ID は `ignore:<id>`。`--subitem` では、その小項目の検査だけを行う（`countermeasures:modules` は行わない）
+
+### 段階 12 で足したキー
+
+[gates.md](../process/gates.md) の「段階 12 の完了条件」を、宣言で表すためのキー。
+
+| キー | 内容 |
+|---|---|
+| `artifacts[].afterGate` | 判定の後に作る成果物（`path` の 1 ファイル。例: 12-3 リリース記録）。ファイルが無ければ検査しない。判定記録の「対象」との差（`record.target.changed`）と、PR ごとの判定の後の成果物の変更（`pr.rejudge.required`）に数えない（L377） |
+| `tables[].rowValues[].inColumn` | 値（前後の `` ` `` を外したもの）が、表の列（`file` を省くと同じ文書）の値のどれかであること。無ければ `table.cell.unknown`（エラー。例: 環境が 8-2 の「環境」にある） |
+| `tables[].rowValues[].dir` | 値で `{value}` を置き換えたディレクトリがあること。無ければ `table.dir.missing`（エラー。例: `envs/{value}/`） |
+| `tables[].rowValues[].history` | 値が、入力記録 `file` の「更新履歴」で「入力」に `input` を含む最後の行の旧コミットと同じこと（旧コミットが 40 桁でなければ「—（初回）」）。違えば `table.cell.history`（エラー。例: 前の版に戻すの fe と be） |
+| `tables[].rowValues[].exempt` | `inColumn`、`dir`、`history`、`sameAs` を確かめない値（例: 「未決定」） |
+| `tables[].rowValues[].severity` | `oneOf` と `pattern` に合わないときの重大度。`warning` なら `table.cell.warning`（警告。合否を変えない。例: 実施の結果が不合格） |
+| `scopes[].where.startsWith` | 列 `column` の値がこの語で始まる行だけを範囲にする（`equals` と同じく `where` の中に書く。例: 「段階 12（」） |
+| `previous.pinned` | 入力記録 `file` の「入力」が `rows[].input` の行の固定先のコミットに、`rows[].stages` の各段階の `gates/gate-<n>.md` があり、判定が `decisions` のどれかであること。無ければ `previous.pinned.missing`、取得できなければ `previous.pinned.unavailable`、違えば `previous.pinned.decision`（どれもエラー。例: 段階 12 の段階 1〜6。L376） |
+| `workflow` | 手順とデプロイの workflow の整合（L375）。`file` の節 `section` の表の行を列 `operation` の値で起動・承認・疎通に分け、`workflowFrom` の列の値の中の `….yml` を YAML として読み、起動の行の入力の名前の集まりが `on.workflow_dispatch.inputs` と同じ（`workflow.inputs`）、承認の行の job の集まりが `environment` を持つ job と同じ（`workflow.approvals`）、疎通の行の job がある（`workflow.job.missing`）こと。`environment` は、起動の行のその入力の値が範囲の環境のセルと同じこと（`workflow.environment`） |
+| `release` | 判定の後の実施の記録（L377、L378）。`file` が無ければ検査しない。表の `commit` の行のコミットが HEAD の履歴にあり（`release.commit`）、そのコミットの `record` の判定が `decisions` のどれかで（`release.record.missing`、`release.record.decision`）、`same` と `inputs` の各行がそのコミットの文書のセルと同じ（`release.mismatch`。セルが無ければ `release.source.missing`）こと。`runUrl` の行の URL は、origin が GitHub ならそのリポジトリの実行の URL であること（`release.run.repo`） |
+
+- `workflow` の検査の ID は `workflow:<id>`、`release` の検査の ID は `release:<id>`。どちらも宣言した `subitem` の `--subitem` で行う
+- `workflow` の指摘はほかに、workflow のパスの誤り（`workflow.path`、`workflow.missing`）、YAML の誤り（`workflow.parse`）、`workflow_dispatch` が無い（`workflow.dispatch`）、手順の行が無い（`workflow.step.missing`）
+- `previous.pinned` は `previous` と同じく判定でだけ行う。`previous.passing` の段階の検査の結果は、1 回の検査（`--pr-check` の段階ごとの検査を含む）の中で段階ごとに 1 回だけ求めて使い回す
+
+### 段階 9〜12 の縦断で足したキー
+
+[gates.md](../process/gates.md) の完了条件のうち、段階 9〜12 の縦断で足した検査（[decisions-local.md](../../explanation/decisions-local.md) の L404、L406、L410、L412、L414）を、宣言で表すためのキー。
+
+| キー | 内容 |
+|---|---|
+| `tables[].rowValues[].extract` | 値から、この正規表現の最初の捕捉グループ（前後の `` ` `` を外したもの）を取り出し、`inColumn`、`dir`、`history`、`sameAs`、`input`、`exempt` の値にする。合わなければ `table.cell.invalid`（エラー。例: ping の SLI の「計測方法」の `宛先: <確認>` が 8-2 の「疎通の確認」の「確認」にある。L406） |
+| `artifacts[].noneTogether` | 節 `section` の本文が `none` の語のどれかで始まるとき、`sections` の各節の本文もその語で始まること。始まらなければ `table.none.required`（エラー）。そのとき `sections` の節の表の規則は行わない（例: 再試験結果の「対策の適用」が「なし（理由）」。L412） |
+| `coverage[].skipWhenNone` | `file` の節 `section` の本文が `none` の語のどれかで始まるとき、その対応の検査を行わない（`skip`。例: 再試験をしないときの「全シナリオに再試験」。L412） |
+| `coverage[].subitem` | その対応の検査を、小項目 `subitem` の機械チェック（`--subitem`）でも行う。使う成果物が、その小項目の成果物と判定済みの前の段階の成果物だけの検査に限る（gates.md の「小項目の機械チェック」の例外。例: 11-3 の「全コスト上限に比較」。L414）。`gateOnly` と併せて使えない |
+| `countermeasures.finding` | 案の指摘の検査（小項目 `subitem`。L410）。案の表の列 `column` の値が、脅威が `scan` の表の列にあれば `found` のどれか、無ければ `other` であること。違えば `countermeasure.finding`（エラー）。`scan` の節が表でなければ（「なし（理由）」）、どの脅威も無いとみなす。列 `column` が無い古い成果物と、`scan` の文書・節が無いときは検査しない。`found`・`other` のどれでもない値は、表の `allowedValues` が報告する |
+| `countermeasures.choice.unselectableFindings` | 判断が `chosen` の行の案の、`finding.column` の値がこれらのどれかなら `choice.finding`（エラー。例: 指摘が「残る」の案。L410）。`finding` と併せて使う |
+
+- `countermeasures.finding` の検査の ID は `countermeasures:finding`
+- 規則のキーを持たない成果物に共通の検査として、Markdown の成果物のコードブロックの外に、ツール呼び出しの記法のタグだけの行があれば `toolcall.remaining`（エラー。L404）。対象は、前後の空白のほかにタグ 1 つだけを持つ行で、タグの名前（`:` の前の接頭辞を除く）が `invoke`、`parameter`、`content`、`function_calls` のどれかの開きか閉じのタグ。HTML コメントの中は見ない
 
 ### 規則を変えるとき
 
