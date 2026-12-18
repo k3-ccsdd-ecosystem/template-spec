@@ -6,6 +6,7 @@
 - ファイルの読み取りと検索は Read、Grep、Glob で行う。Bash の `cat`、`grep`、`find` を使わない
 - コマンドの出力をファイルにするときは、出力を読んで Write で書く（例: `gh issue view` の JSON を `.ccsdd/runs/` に書く）。リダイレクト（`>`）は allow に一致して実行できても使わない
 - `.ccsdd/runs/` のファイル（Issue と PR の本文、取得した JSON、起動の結果 JSON）を消さない（L319）。置き場はコミットされない（`.gitignore`）ため、残しても製品に入らない。削除は allow に無く、拒否が `permission_denials` に混ざって本当の不足と見分けにくくなる。同じ名前のファイルは Write で上書きする
+- 調べるためのスクリプトのファイルを書かない・実行しない（作業ツリーの外の一時の置き場を含む）。ヒアドキュメント（`<<`）でファイルを作らない（L402）。ファイルは Write で書き、調べることは Read、Grep、Glob と下の表のコマンドで行う。どちらも settings で拒否され、拒否が `permission_denials` に混ざって本当の許可の不足と見分けにくくなる
 - 確認には次のコマンドを使う（すべて allow にある）:
 
 | 確かめること | コマンド |
@@ -22,7 +23,7 @@
 | 段階全体の機械チェック | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --no-write` |
 | PR と CI | `gh pr view stage-<n>`、`gh pr checks stage-<n>` |
 
-段階 3〜9 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベルと Issue を再び開くコマンドがあり、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7〜9 はそれらの npm のコマンドを使わない）:
+段階 3〜12 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベル、Issue を再び開くコマンド、PR の本文の差し替えがあり、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7〜10 はそれらの npm のコマンドを使わない）:
 
 | すること | コマンド |
 |---|---|
@@ -53,7 +54,8 @@
 | API クライアントの生成（fe） | `npm run generate:api` |
 | E2E（fe） | `npm run e2e` |
 | 入力記録の固定先の取り出し | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --export-inputs .ccsdd/inputs` |
-| 実装の PR の本文の検査 | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --pr-body .ccsdd/runs/pr-body-issue-<番号>.md --issue .ccsdd/runs/issue-<番号>.json` |
+| 実装の PR の本文の検査 | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --pr-body .ccsdd/runs/pr-body-issue-<番号>.md --issue .ccsdd/runs/issue-<番号>.json`（PR の向き先が main で、`origin/stage-<n>` があるときは、末尾に `--defs-ref origin/stage-<n>` を足す。L399） |
+| 既にある実装の PR の本文の差し替え（実装ループの起動し直し） | `gh pr edit <PR の番号> --body-file .ccsdd/runs/pr-body-issue-<番号>.md`（この形のまま。本文はこのファイルからだけ渡す。L398） |
 
 段階 8（infra）では、加えて次のコマンドを使う（infra の settings の allow にある。L302）:
 
@@ -81,11 +83,57 @@
 | すること | コマンド |
 |---|---|
 | 監視のモジュールの静的検査（CI の `terraform-check` と同じ単位） | モジュールごとに `tflint --chdir=observability/<モジュール> --config=../../.tflint.hcl` |
-| 発報試験の apply の実行（9-7） | `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,createdAt,url,event`、`gh run view <番号> --json jobs,conclusion,headSha,createdAt,url` |
+| 発報試験の apply の実行（9-7） | `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,createdAt,url,event`、`gh run view <番号> --json jobs,conclusion,headSha,createdAt,url`、`gh run view <番号> --log --job <apply の job の ID>` |
 | 試験のしきい値の変数が無いこと（9-7） | `gh variable list` |
 
 - 段階 9 でも、変数の設定（`gh variable set`・`delete`）、workflow の起動（`gh workflow run`）、保留中のデプロイの承認、`aws` は所有者が行い、Claude は実行しない（settings の deny にある。発報試験の操作と BE の停止を含む）
 - New Relic の画面の URL、アカウント ID、ライセンスキーと User キーの値、通知先のメールアドレスを、成果物・Issue・PR・報告に書かない（`security.md`）
+
+段階 10（infra）では、段階 8・9 の表のコマンドに加えて次の形を使う（infra の settings の allow にある。段階 10 で足す許可は無い。L353）:
+
+| すること | コマンド |
+|---|---|
+| 試験の workflow の実行（10-4・10-5） | `gh run list --workflow system-test.yml --branch main --limit 100 --json databaseId,displayTitle,conclusion,createdAt,url`、`gh run view <番号> --json jobs,conclusion,displayTitle,createdAt,url` |
+| 実行の結果の行（10-4・10-5） | `gh run view <番号> --log --job <job の ID>` |
+| 依頼の Issue があるか（10-6） | `gh issue list --repo <組織>/<リポジトリ> --state open --search "TST-<n>" --json number,title` |
+| 依頼の Issue を作る（10-6） | `gh issue create --repo <組織>/<リポジトリ> --title "TST-<n>: <要約>" --body-file .ccsdd/runs/issue-body-request-10-6-TST-<n>.md`（段階のラベルを付けない） |
+| Issue の状態（10-6） | `gh issue view <番号> --repo <組織>/<リポジトリ> --json number,title,state,url` |
+| infra の Issue を再び開く（10-6） | `gh issue reopen <番号> --comment "実環境試験の不具合: TST-<n> <実行の URL>"` |
+
+- 段階 10 でも、試験の workflow の起動（`gh workflow run`）、job `approve` の承認、`gh run rerun`、`aws` は所有者が行い、Claude は実行しない（settings の deny にある）。手元で `k6` を実行しない（settings の deny にある。スクリプトの検査は試験の workflow の job `check` が行う）
+- 稼働環境の URL、New Relic のアカウント ID と画面の URL、NerdGraph の問い合わせの本文を、成果物・Issue・PR・報告に書かない（`security.md`）
+
+段階 11（infra）では、段階 8〜10 の表のコマンドに加えて次の形を使う（infra の settings の allow にある。段階 11 で足す許可は `aws-price.mjs` と、not planned で Issue を閉じる形だけ。L368、L411）:
+
+| すること | コマンド |
+|---|---|
+| 単価の取得（11-2・11-3） | `node .ccsdd/scripts/aws-price.mjs <サービスコード> <リージョンコード> --match "<列名>=<値>" … --match …`（条件を渡さなければ列名の一覧） |
+| 脆弱性スキャンの結果の行（11-1） | `gh run list --workflow ci.yml --branch main --limit 20 --json databaseId,headSha,conclusion,createdAt,url`、`gh run view <番号> --json jobs`、`gh run view <番号> --log --job <job security-scan の ID>` |
+| 対策の無くなったモジュールの実装の Issue を閉じる（11-5 の起動し直し） | `gh issue close <番号> --reason "not planned" --comment "<理由>"`（この形のまま。`--reason` の値は二重引用符で囲む。L411） |
+| 閉じる Issue の開いている実装の PR（11-5 の起動し直し） | `gh pr list --head issue-<番号> --state open --json number,url` |
+| 判断を変えた脅威のマージ済みの実装の PR（11-5 の起動し直し） | `gh pr list --state merged --search "THR-<n>" --json number,title,url` |
+| 段階 10 の試験の後に稼働環境を変えた実行（11-7） | `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url` と `gh run list --workflow deploy.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url` の後に、段階 10 の試験の後に始まった（`startedAt` で比べる）実行の job を `gh run view <番号> --json jobs,conclusion,headSha,attempt,startedAt,url` で読む（L412、L416） |
+| 試験の実行と結果の行（11-7） | 段階 10 の表の 10-4・10-5 の行と同じ |
+| Issue と PR の URL（11-8） | `gh issue view <番号> --repo <組織>/<リポジトリ> --json number,title,state,url`、`gh pr view <番号> --repo <組織>/<リポジトリ> --json number,state,url` |
+
+- 段階 11 でも、試験の workflow の起動、apply の承認、`gh run rerun`、`aws` は所有者が行い、Claude は実行しない（settings の deny にある）。手元で `trivy` を実行しない（脆弱性スキャンは CI の job `security-scan` が行う）
+- 単価の取得に `curl` と WebFetch を使わない（L359）。AWS のアカウント ID、請求の画面の URL、通知先のメールアドレスを、成果物・Issue・PR・報告に書かない（`security.md`）
+
+段階 12（infra）では、段階 8〜11 の表のコマンドに加えて次の形を使う（infra の settings の allow にある。段階 12 で足す許可は承認の履歴の読み取りだけ。L380）:
+
+| すること | コマンド |
+|---|---|
+| デプロイの workflow の実行（12-3） | `gh run list --workflow deploy.yml --branch main --limit 20 --json databaseId,displayTitle,headSha,status,conclusion,attempt,startedAt,url`、`gh run view <番号> --json jobs,conclusion,headSha,attempt,startedAt,url` |
+| 実行の試行（12-3 のロールバック） | `gh run view <番号> --attempt <試行> --json jobs,conclusion,headSha,attempt,startedAt,url` |
+| 承認した人（12-3） | `gh api repos/<組織>/<リポジトリ>/actions/runs/<番号>/approvals`（`--jq` を付けない。出力の各要素の `user.login` と `state` を読む） |
+| 実行のコミットの判定記録（12-3） | `git show <実行のコミット>:gates/gate-12.md` |
+| 依頼の Issue があるか（12-3） | `gh issue list --repo <組織>/<リポジトリ> --state open --search "GATE-12" --json number,title` |
+| 依頼の Issue を作る（12-3） | `gh issue create --repo <組織>/<リポジトリ> --title "GATE-12: <要約>" --body-file .ccsdd/runs/issue-body-request-12-3-<実行の番号>.md`（段階のラベルを付けない） |
+| infra の Issue を再び開く（12-3） | `gh issue reopen <番号> --comment "リリースの不具合: <実行の URL>"` |
+| リリース記録の PR（12-3） | `gh pr view stage-12 --json state --jq .state`、`gh pr create --base main --head stage-12 --title "docs: 12-3 リリース記録" --body-file .ccsdd/runs/pr-body-12-3.md` |
+
+- 段階 12 でも、デプロイの workflow の起動（`gh workflow run`）、`environment` を持つ job の承認（保留中のデプロイの承認）、再実行（`gh run rerun`）、`aws` は所有者が行い、Claude は実行しない（settings の deny にある）。`git tag` と `gh release create` を実行しない（L373）
+- 稼働環境の URL（リリース記録の「疎通」の「URL」の欄を除く。8-8 と同じ）、告知の相手の連絡先、AWS のアカウント ID を、成果物・Issue・PR・報告に書かない（`security.md`）
 
 - 固定先のファイルは `git show` で読むだけにし、作業ツリーにコピーしない。取り出し先（`.ccsdd/inputs/`）は gate-check と雛形のコマンドが書き、AI は編集しない
 - 依存の導入（`npm ci`、`npm install`）と、ビルド・試験の設定の変更は行わない。依存が足りないときは報告する
