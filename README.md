@@ -204,6 +204,7 @@ core を更新したとき、または雛形の CI が呼ぶ actions の部品�
    ```
 
 - spec では、how-to の 8（骨組みの取り込み）と 9（構成規約の変更）は行わない（spec に骨組みと構成規約は無い）
+- 1: 前の追従の `chore/sync-core` が手元に残っていると、1 は `a branch named 'chore/sync-core' already exists` で失敗する。`gh pr list --head chore/sync-core --state open --json number` が `[]` を出す（開いている追従の PR が無い）ときは、`git switch --no-track -C chore/sync-core origin/main` で、手元のブランチをリモートの main の最新から作り直す。開いている追従の PR があるときは、作り直さずに `git switch chore/sync-core` で切り替え、2 から続ける
 - 3: 写した `.github/rulesets/` の定義（`main.json`、`stage.json`）が変わったら、ruleset を適用し直す（ruleset の ID は `gh api repos/<組織>/<製品>-spec/rulesets --jq '.[] | [.id, .name] | @tsv'` の、名前が定義のファイルの名前（`main`、`stage`）と同じ行の ID。適用は `gh api -X PUT repos/<組織>/<製品>-spec/rulesets/<ID> --input .github/rulesets/<名前>.json`）。適用し直すのは所有者で、追従の PR のマージの後に行う（先に適用すると、その job を持たない workflow の PR が、報告されない必須チェックを待って止まる）
 - `core-lock` は `core.lock` の版の sync-core で照合する（T12）。`.github/workflows/ci.yml` は、core を雛形と同じ版以降に配り直してから写す
 - 製品の README は写さない。手順の写しを持つ製品は、追従の PR のマージの後に、README を「製品リポジトリの作り方」の 5 の形に直す PR を別に出す（追従の PR は配布物と雛形から写すファイルだけを変える）
