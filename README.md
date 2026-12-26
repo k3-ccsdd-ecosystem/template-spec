@@ -204,6 +204,7 @@ core を更新したとき、または雛形の CI が呼ぶ actions の部品�
    ```
 
 - spec では、how-to の 8（骨組みの取り込み）と 9（構成規約の変更）は行わない（spec に骨組みと構成規約は無い）
+- 3: 写した `.github/rulesets/` の定義（`main.json`、`stage.json`）が変わったら、ruleset を適用し直す（ruleset の ID は `gh api repos/<組織>/<製品>-spec/rulesets --jq '.[] | [.id, .name] | @tsv'` の、名前が定義のファイルの名前（`main`、`stage`）と同じ行の ID。適用は `gh api -X PUT repos/<組織>/<製品>-spec/rulesets/<ID> --input .github/rulesets/<名前>.json`）。適用し直すのは所有者で、追従の PR のマージの後に行う（先に適用すると、その job を持たない workflow の PR が、報告されない必須チェックを待って止まる）
 - `core-lock` は `core.lock` の版の sync-core で照合する（T12）。`.github/workflows/ci.yml` は、core を雛形と同じ版以降に配り直してから写す
 - 製品の README は写さない。手順の写しを持つ製品は、追従の PR のマージの後に、README を「製品リポジトリの作り方」の 5 の形に直す PR を別に出す（追従の PR は配布物と雛形から写すファイルだけを変える）
 - 雛形（template-spec）自身も同じ手順で更新する。ただし 3（雛形から写す）と 5〜7（how-to の 5〜9）は行わない。写す元が雛形自身で、雛形は段階の成果物と作業ブランチを持たないため
