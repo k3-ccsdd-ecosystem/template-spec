@@ -156,7 +156,7 @@ core を更新したとき、または雛形の CI が呼ぶ actions の部品�
 
    ```bash
    git fetch origin main
-   git switch --no-track -c chore/sync-core origin/main
+   git switch --no-track -C chore/sync-core origin/main   # -C: 手元に前の作業ブランチが残っていても作り直す
    ```
 
 2. core のクローンで配布スクリプトを実行する。雛形の種類（spec）は `core.lock` から読むので、`--type` は付けない:
@@ -203,7 +203,12 @@ core を更新したとき、または雛形の CI が呼ぶ actions の部品�
    bash .ccsdd/scripts/run-stage.sh <n> <判定の小項目 ID> "契機: core への追従 <4 の PR の URL>"
    ```
 
+- 1: 4 で作業ブランチの push が拒否されたら（リモートに前の追従の作業ブランチが残っている）、進めずに所有者に報告する
 - spec では、how-to の 8（骨組みの取り込み）と 9（構成規約の変更）は行わない（spec に骨組みと構成規約は無い）
+- 3: 写した `.github/rulesets/` の定義（`main.json`、`stage.json`）が変わったら、所有者が、追従の PR のマージの後に、ruleset を適用し直す
+  - ruleset の ID: `gh api 'repos/<組織>/<製品>-spec/rulesets?includes_parents=false' --jq '.[] | [.id, .name] | @tsv'` の、名前が定義のファイルの名前（`main`、`stage`）と同じ行の ID
+  - 適用: `gh api -X PUT repos/<組織>/<製品>-spec/rulesets/<ID> --input .github/rulesets/<名前>.json`
+  - 追従の PR のマージの前に適用すると、足した必須チェックの job を持たない workflow の PR が、報告されない必須チェックを待って止まる
 - `core-lock` は `core.lock` の版の sync-core で照合する（T12）。`.github/workflows/ci.yml` は、core を雛形と同じ版以降に配り直してから写す
 - 製品の README は写さない。手順の写しを持つ製品は、追従の PR のマージの後に、README を「製品リポジトリの作り方」の 5 の形に直す PR を別に出す（追従の PR は配布物と雛形から写すファイルだけを変える）
 - 雛形（template-spec）自身も同じ手順で更新する。ただし 3（雛形から写す）と 5〜7（how-to の 5〜9）は行わない。写す元が雛形自身で、雛形は段階の成果物と作業ブランチを持たないため
